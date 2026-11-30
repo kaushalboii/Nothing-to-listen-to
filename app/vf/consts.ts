@@ -72,12 +72,23 @@ export enum CELL_LIMIT {
   min = 216,
   xxs = 1000,
   xs = 5000,
+  full = 10000,
   sm = 25000,
   md = 50000,
   lg = 100000,
 }
 
 export const CELL_LIMIT_ITEMS = [
+  {
+    value: CELL_LIMIT.full,
+    label: '10,000 (Full Real Catalog • 100% Unique)',
+    recommendedDeviceClass: DEVICE_CLASS.high,
+  },
+  {
+    value: CELL_LIMIT.xs,
+    label: '5,000 (Galaxy • 100% Real Songs)',
+    recommendedDeviceClass: DEVICE_CLASS.mid,
+  },
   {
     value: CELL_LIMIT.xxs,
     label: '1,000 (100% Unique Songs • No Repeats)',
@@ -88,24 +99,16 @@ export const CELL_LIMIT_ITEMS = [
     label: '216 (Compact • Curated)',
   },
   {
-    value: CELL_LIMIT.xs,
-    label: '5,000 (Galaxy • 100% Unique)',
-    recommendedDeviceClass: DEVICE_CLASS.low,
-  },
-  {
     value: CELL_LIMIT.sm,
     label: '25,000 (Deep Space • 100% Unique)',
-    recommendedDeviceClass: DEVICE_CLASS.mid,
   },
   {
     value: CELL_LIMIT.md,
     label: '50,000 (Cosmos • 100% Unique)',
-    recommendedDeviceClass: DEVICE_CLASS.high,
   },
   {
     value: CELL_LIMIT.lg,
     label: '100,000 (Infinite Galaxy • 100% Unique)',
-    recommendedDeviceClass: DEVICE_CLASS.high,
     doNotRecommend: true,
   },
 ]

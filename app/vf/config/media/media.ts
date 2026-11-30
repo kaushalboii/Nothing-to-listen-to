@@ -4,7 +4,7 @@ const normalizedBase = rawBase.endsWith('/') ? rawBase.slice(0, -1) : rawBase
 const mediaConfig = {
   enabled: true,
   baseUrl: import.meta.env.VITE_TEXTURES_BASE_URL ?? `${normalizedBase}/media`,
-  preload: 'v0', // 'v0' loads all 5 layers (1,080 slots) so all 1,000 songs display real album art immediately
+  preload: 'v0', // 'v0' loads all 47 layers (10,152 slots) so all 10,000 songs display real album art immediately
   compressionFormat: 'dds',
   versions: [
     {
@@ -12,7 +12,7 @@ const mediaConfig = {
       rows: 12,
       width: 1980,
       height: 1980,
-      layers: 5,
+      layers: 47,
       layerSrcFormat: '/low/{EXT}/{INDEX}.{EXT}',
       type: 'compressed-grid',
     },
@@ -21,7 +21,7 @@ const mediaConfig = {
       rows: 12,
       width: 1980,
       height: 1980,
-      layers: 5,
+      layers: 47,
       layerSrcFormat: '/mid/{EXT}/{INDEX}.{EXT}',
       type: 'compressed-grid',
     },
@@ -30,7 +30,7 @@ const mediaConfig = {
       rows: 12,
       width: 1980,
       height: 1980,
-      layers: 5,
+      layers: 47,
       layerSrcFormat: '/high/{EXT}/{INDEX}.{EXT}',
       type: 'compressed-grid',
     },
@@ -48,8 +48,8 @@ export const uncompressedSingleMediaVersionConfig = {
   tileHeight: 165,
   width: 1980,
   height: 1980,
-  layers: 1080,
-  virtualLayers: 5,
+  layers: 10152,
+  virtualLayers: 47,
   layerIndexStart: 0,
   layerSrcFormat: '/single/{INDEX}.jpg',
   type: 'uncompressed-single',

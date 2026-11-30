@@ -747,7 +747,8 @@ def main():
     candidate_songs = []
     seen_candidates = set()
 
-    max_daily_candidates = max(1000 - len(requested_records), 500)
+    TARGET_CATALOG_SIZE = 10000
+    max_daily_candidates = max(TARGET_CATALOG_SIZE - len(requested_records), 500)
 
     for s in all_incoming:
         title = s["title"].strip()
@@ -793,7 +794,7 @@ def main():
     # Step 7a: Prioritize Persistent User-Requested Songs at Top
     log(f"Ingesting {len(requested_records)} persistent user-requested songs to top slots...")
     for req in requested_records:
-        if len(final_records) >= 1000:
+        if len(final_records) >= TARGET_CATALOG_SIZE:
             break
         key = f"{req.get('artist', '')} - {req.get('title', '')}".lower()
         title_key = req.get("title", "").lower()
@@ -809,7 +810,7 @@ def main():
 
     # Step 7b: Add Daily Chart Releases
     for item in resolved_candidates:
-        if len(final_records) >= 1000:
+        if len(final_records) >= TARGET_CATALOG_SIZE:
             break
         title = item["title"]
         artist = item["artist"]
@@ -858,10 +859,10 @@ def main():
             "popularity": max(82.0, 99.0 - (idx * 0.22))
         })
 
-    # Fill remaining slots up to 1000 from curated existing catalog to preserve timeless master tracks
+    # Fill remaining slots up to TARGET_CATALOG_SIZE from curated existing catalog to preserve timeless master tracks
     curr_year = datetime.now().year
     for r in existing_records:
-        if len(final_records) >= 1000:
+        if len(final_records) >= TARGET_CATALOG_SIZE:
             break
         key = f"{r.get('artist', '')} - {r.get('title', '')}".lower()
         title_key = r.get("title", "").lower()

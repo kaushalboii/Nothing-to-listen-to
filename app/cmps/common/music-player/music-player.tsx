@@ -99,6 +99,21 @@ export const MusicPlayer = () => {
     setStoreIsPlaying(isPlaying)
   }, [isPlaying, setStoreIsPlaying])
 
+  // Escape key cancels video or dismisses the player
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (showVideo) {
+          setShowVideo(false)
+        } else if (activeTrack) {
+          stopTrack()
+        }
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [showVideo, activeTrack, stopTrack])
+
   // Mobile swipe down to minimize gesture handler
   const touchStartY = useRef<number | null>(null)
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -1038,16 +1053,39 @@ export const MusicPlayer = () => {
         </div>
       )}
 
-      {/* Persistent YouTube Fallback Embed (mounted off-screen in audio mode so music plays without visual interruption) */}
+      {/* Persistent YouTube Embed with Dedicated Cancel/Close Bar */}
       {streamMode === 'youtube' && (
         <div
           className={cn(
-            'overflow-hidden rounded-xl bg-black transition-all duration-300',
+            'overflow-hidden rounded-2xl bg-black shadow-2xl transition-all duration-300',
             !isMinimized && showVideo
-              ? 'fixed z-71 right-4 bottom-20 left-4 sm:right-6 sm:bottom-24 sm:left-auto sm:w-[448px] md:right-10 md:bottom-24 md:w-[448px] h-48 sm:h-56 shadow-2xl border border-border/60'
+              ? 'fixed z-71 right-2 bottom-[165px] left-2 sm:right-4 sm:bottom-[165px] sm:left-auto sm:w-[460px] md:right-8 md:bottom-[170px] md:w-[480px] aspect-video border border-border/70 backdrop-blur-xl'
               : 'pointer-events-none fixed -left-[9999px] h-1 w-1 opacity-0',
           )}
         >
+          {/* Floating Cancel & Hide Video Overlay Bar */}
+          {!isMinimized && showVideo && (
+            <div className='absolute top-2.5 right-2.5 z-20 flex items-center gap-2'>
+              <button
+                type='button'
+                onClick={() => setShowVideo(false)}
+                className='flex cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-black/80 px-3 py-1 font-semibold text-white text-xs shadow-lg backdrop-blur-md transition-all hover:bg-neutral-800'
+                title='Hide video (Return to pure audio mode)'
+              >
+                <VideoOff className='size-3.5 text-red-400' />
+                <span>Hide Video</span>
+              </button>
+              <button
+                type='button'
+                onClick={stopTrack}
+                className='flex size-7 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/80 text-white shadow-lg backdrop-blur-md transition-all hover:bg-red-600 hover:text-white'
+                title='Cancel and Close Player (Esc)'
+              >
+                <X className='size-4' />
+              </button>
+            </div>
+          )}
+
           <iframe
             key={`${videoId}-${playlistIndex}`}
             ref={iframeRef}

@@ -12,6 +12,7 @@ export const FilmPoster = ({
     tmdbId?: number
     title: Film['title']
     poster?: Film['poster']
+    backdrop?: Film['backdrop']
   }
   onPointerOver?: PointerEventHandler<HTMLImageElement>
   className?: string
@@ -23,15 +24,19 @@ export const FilmPoster = ({
 
   let src = ''
   if (useLocalFallback) {
-    src = `${normalizedBase}/media/single/${film.tmdbId ?? 0}.jpg`
+    if (typeof film.tmdbId === 'number' && film.tmdbId >= 0 && film.tmdbId < 1000) {
+      src = `${normalizedBase}/media/single/${film.tmdbId}.jpg`
+    } else if (film.backdrop && film.backdrop !== film.poster) {
+      src = film.backdrop
+    }
   } else if (film.poster?.startsWith('http') || film.poster?.startsWith('data:')) {
     src = film.poster
   } else if (film.poster?.startsWith('/')) {
     src = `${normalizedBase}${film.poster}`
   } else if (film.poster) {
     src = `${config.posterBaseUrl}${film.poster}`
-  } else {
-    src = `${normalizedBase}/media/single/${film.tmdbId ?? 0}.jpg`
+  } else if (typeof film.tmdbId === 'number' && film.tmdbId >= 0 && film.tmdbId < 1000) {
+    src = `${normalizedBase}/media/single/${film.tmdbId}.jpg`
   }
 
   if (hasError || !src) {
@@ -57,7 +62,8 @@ export const FilmPoster = ({
   return (
     <img
       src={src}
-      crossOrigin='anonymous'
+      loading='lazy'
+      decoding='async'
       alt={film.title}
       className={cn(
         'aspect-square rounded-md object-cover shadow-md transition-opacity duration-300',

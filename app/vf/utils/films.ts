@@ -72,24 +72,35 @@ export type AlbumData = FilmData
 export type AlbumBatch = FilmBatch
 export type AlbumBatches = FilmBatches
 
-const loadCellFilmBatch = async (batchIndex: number) => {
-  const rawBase = import.meta.env.BASE_URL || '/'
-  const normalizedBase = rawBase.endsWith('/') ? rawBase.slice(0, -1) : rawBase
-  const baseUrl =
-    import.meta.env.VITE_MUSIC_INFO_BASE_URL ??
-    import.meta.env.VITE_FILM_INFO_BASE_URL ??
-    `${normalizedBase}/json`
-  const url = `${baseUrl}/${batchIndex}.json?v=${Date.now().toString(36)}`
-  try {
-    const response = await fetch(url, { cache: 'no-cache' })
-    if (!response.ok) {
-      throw new Error(`HTTP error! Status: ${response.status}`)
-    }
-    return await response.json()
-  } catch (error) {
-    console.log('batchIndex', batchIndex)
-    console.error('Error loading JSON:', error)
+const batchLoadPromises = new Map<number, Promise<FilmData[] | undefined>>()
+
+const loadCellFilmBatch = async (batchIndex: number): Promise<FilmData[] | undefined> => {
+  if (batchLoadPromises.has(batchIndex)) {
+    return batchLoadPromises.get(batchIndex)
   }
+  const promise = (async () => {
+    const rawBase = import.meta.env.BASE_URL || '/'
+    const normalizedBase = rawBase.endsWith('/') ? rawBase.slice(0, -1) : rawBase
+    const baseUrl =
+      import.meta.env.VITE_MUSIC_INFO_BASE_URL ??
+      import.meta.env.VITE_FILM_INFO_BASE_URL ??
+      `${normalizedBase}/json`
+    const url = `${baseUrl}/${batchIndex}.json?v=${Date.now().toString(36)}`
+    try {
+      const response = await fetch(url, { cache: 'no-cache' })
+      if (!response.ok) {
+        throw new Error(`HTTP error! Status: ${response.status}`)
+      }
+      return (await response.json()) as FilmData[]
+    } catch (error) {
+      console.log('batchIndex', batchIndex)
+      console.error('Error loading JSON:', error)
+    } finally {
+      batchLoadPromises.delete(batchIndex)
+    }
+  })()
+  batchLoadPromises.set(batchIndex, promise)
+  return promise
 }
 
 export function hashCellId(cellId: number): number {

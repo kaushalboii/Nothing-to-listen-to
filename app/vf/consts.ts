@@ -73,9 +73,6 @@ export enum CELL_LIMIT {
   xxs = 1000,
   xs = 5000,
   full = 10000,
-  sm = 25000,
-  md = 50000,
-  lg = 100000,
 }
 
 export const CELL_LIMIT_ITEMS = [
@@ -91,25 +88,12 @@ export const CELL_LIMIT_ITEMS = [
   },
   {
     value: CELL_LIMIT.xxs,
-    label: '1,000 (100% Unique Songs • No Repeats)',
+    label: '1,000 (Curated Hits • No Repeats)',
     recommendedDeviceClass: DEVICE_CLASS.mobile,
   },
   {
     value: CELL_LIMIT.min,
-    label: '216 (Compact • Curated)',
-  },
-  {
-    value: CELL_LIMIT.sm,
-    label: '25,000 (Deep Space • 100% Unique)',
-  },
-  {
-    value: CELL_LIMIT.md,
-    label: '50,000 (Cosmos • 100% Unique)',
-  },
-  {
-    value: CELL_LIMIT.lg,
-    label: '100,000 (Infinite Galaxy • 100% Unique)',
-    doNotRecommend: true,
+    label: '216 (Compact • Top Trending)',
   },
 ]
 

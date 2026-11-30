@@ -93,8 +93,10 @@ export class Loader extends CustomEventTarget {
     if (
       this.sharedLoadedMediaVersionLayersData[versionIndex].data[layerIndex] !==
       0
-    )
+    ) {
+      onLoad?.()
       return
+    }
 
     const baseUrl = this.config.baseUrl
     const config = this.config.versions[versionIndex]

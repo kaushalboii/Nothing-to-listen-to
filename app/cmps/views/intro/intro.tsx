@@ -43,10 +43,13 @@ export const Intro = () => {
     if (
       !state.preset ||
       (isMobile && state.preset !== VOROFORCE_PRESET.mobile) ||
-      (!isMobile && (state.preset === VOROFORCE_PRESET.mobile || !state.preset))
+      (!isMobile &&
+        (state.preset === VOROFORCE_PRESET.mobile ||
+          state.preset === VOROFORCE_PRESET.minimal ||
+          !state.preset))
     ) {
       state.setPreset(
-        isMobile ? VOROFORCE_PRESET.mobile : VOROFORCE_PRESET.minimal,
+        isMobile ? VOROFORCE_PRESET.mobile : VOROFORCE_PRESET.depth,
       )
     }
     if (!state.cellLimit) {

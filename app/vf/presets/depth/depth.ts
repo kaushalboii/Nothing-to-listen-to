@@ -57,7 +57,7 @@ const forceSimulationStepConfigs = {
 }
 
 export default {
-  cells: 20000,
+  cells: 10000,
   media: mediaConfigWithUncompressedSingleVersion,
   display: {
     scene: {

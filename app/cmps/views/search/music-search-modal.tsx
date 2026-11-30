@@ -280,7 +280,7 @@ export const MusicSearchModal = () => {
                 e.stopPropagation()
               }
             }}
-            placeholder='Search 216+ songs, artists, languages, eras, or genres...'
+            placeholder='Search 10,000+ songs, artists, languages, eras, or genres...'
             className='w-full bg-transparent font-medium text-base text-foreground outline-none placeholder:text-muted-foreground md:text-lg'
           />
           {query && (

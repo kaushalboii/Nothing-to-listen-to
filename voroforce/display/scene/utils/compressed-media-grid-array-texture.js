@@ -239,8 +239,10 @@ export class CompressedMediaGridArrayTexture extends Texture {
         let success = false
         try {
           if (
-            typeof ImageBitmap !== 'undefined' &&
-            bytes instanceof ImageBitmap
+            (typeof ImageBitmap !== 'undefined' &&
+              bytes instanceof ImageBitmap) ||
+            (typeof HTMLImageElement !== 'undefined' &&
+              bytes instanceof HTMLImageElement)
           ) {
             gl.texSubImage3D(
               gl.TEXTURE_2D_ARRAY,

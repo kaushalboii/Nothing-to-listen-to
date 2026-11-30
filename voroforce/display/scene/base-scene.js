@@ -448,9 +448,8 @@ export default class BaseScene {
           : (compressedMediaVersions?.map((v) => v?.rows ?? 0) ?? [0, 0, 0]),
       },
       iStdMediaVersionNumLayers: {
-        value: !compressedSupported
-          ? [1, 1, 1]
-          : (compressedMediaVersions?.map((v) => v?.layers ?? 0) ?? [0, 0, 0]),
+        value:
+          compressedMediaVersions?.map((v) => v?.layers ?? 0) ?? [0, 0, 0],
       },
       iVirtMediaVersionNumCols: {
         value: uncompressedMediaVersions[0]?.virtualCols ?? 18,

@@ -31,9 +31,13 @@ export const initVoroforce = ({
       state.setDeviceClass(DEVICE_CLASS.mobile)
     }
   } else {
-    // Desktop: auto-recover if state was previously stuck on mobile
-    if (state.preset === VOROFORCE_PRESET.mobile || !state.preset) {
-      state.setPreset(VOROFORCE_PRESET.minimal)
+    // Desktop: auto-recover if state was previously stuck on mobile or minimal
+    if (
+      state.preset === VOROFORCE_PRESET.mobile ||
+      !state.preset ||
+      state.preset === VOROFORCE_PRESET.minimal
+    ) {
+      state.setPreset(VOROFORCE_PRESET.depth)
     }
     if (!state.cellLimit) {
       state.setCellLimit(CELL_LIMIT.full)

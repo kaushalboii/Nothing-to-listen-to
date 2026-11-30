@@ -15,7 +15,7 @@ export enum VOROFORCE_PRESET {
 }
 
 export const DEFAULT_VOROFORCE_PRESET: VOROFORCE_PRESET =
-  VOROFORCE_PRESET.minimal
+  VOROFORCE_PRESET.depth
 
 export enum DEVICE_CLASS {
   mobile = 0,
@@ -78,14 +78,8 @@ export enum CELL_LIMIT {
 
 export const CELL_LIMIT_ITEMS = [
   {
-    value: CELL_LIMIT.full,
-    label: '10,000 (Full Real Catalog • 100% Unique)',
-    recommendedDeviceClass: DEVICE_CLASS.high,
-  },
-  {
-    value: CELL_LIMIT.xs,
-    label: '5,000 (Galaxy • 100% Real Songs)',
-    recommendedDeviceClass: DEVICE_CLASS.mid,
+    value: CELL_LIMIT.min,
+    label: '216 (Compact • Top Trending)',
   },
   {
     value: CELL_LIMIT.xxs,
@@ -93,8 +87,14 @@ export const CELL_LIMIT_ITEMS = [
     recommendedDeviceClass: DEVICE_CLASS.mobile,
   },
   {
-    value: CELL_LIMIT.min,
-    label: '216 (Compact • Top Trending)',
+    value: CELL_LIMIT.xs,
+    label: '5,000 (Galaxy • 100% Real Songs)',
+    recommendedDeviceClass: DEVICE_CLASS.mid,
+  },
+  {
+    value: CELL_LIMIT.full,
+    label: '10,000 (Full Real Catalog • 100% Unique)',
+    recommendedDeviceClass: DEVICE_CLASS.high,
   },
   {
     value: CELL_LIMIT.sm,

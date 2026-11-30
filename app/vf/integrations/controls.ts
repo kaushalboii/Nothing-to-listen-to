@@ -23,6 +23,10 @@ export const handleControls = () => {
   controls.listen('focused', (async ({ cell }: { cell: VoroforceCell }) => {
     if (store.getState().mode === VOROFORCE_MODE.select) return
     if (cell) {
+      if (typeof cell.id === 'number' && voroforce.loader) {
+        const layerIdx = Math.floor(cell.id / 216) % 47
+        void voroforce.loader.loadMediaLayer(0, layerIdx)
+      }
       const film = await getCellFilm(cell, filmBatches)
       if (film) setFilm(film)
     }
@@ -30,6 +34,10 @@ export const handleControls = () => {
 
   controls.listen('selected', (async ({ cell }: { cell: VoroforceCell }) => {
     if (cell) {
+      if (typeof cell.id === 'number' && voroforce.loader) {
+        const layerIdx = Math.floor(cell.id / 216) % 47
+        void voroforce.loader.loadMediaLayer(0, layerIdx)
+      }
       const film = await getCellFilm(cell, filmBatches)
       if (film) setFilm(film)
       // controls.pinPointer()

@@ -914,6 +914,14 @@ void mediaColor(inout vec3 c, inout float a, in Plot plot) {
         #endif
     }
 
+    // Dynamic fallback: if the atlas texture layer is still streaming from the network
+    // or unpopulated (black), seamlessly render a vibrant, glowing cosmic vinyl record.
+    // This guarantees that the galaxy NEVER displays pitch-black empty voids or dark corrugated meshes!
+    if (dot(c, c) < 0.003) {
+        randomVinylColor(c, a, plot, uint(id));
+        return;
+    }
+
 }
 
 #if BULGE == 1

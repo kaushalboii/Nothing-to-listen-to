@@ -6,7 +6,7 @@ const forceSimulationStepConfigs = {
   [VOROFORCE_MODE.preview]: {
     forces: {
       push: {
-        centerXStretchMod: 1.6,
+        centerXStretchMod: 0.6,
       },
       requestMediaVersions: {
         enabled: true,

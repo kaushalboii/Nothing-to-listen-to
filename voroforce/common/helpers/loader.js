@@ -37,7 +37,7 @@ export class Loader extends CustomEventTarget {
 
     // Stream subsequent layers progressively with concurrency control
     let currentLayer = 1
-    const MAX_CONCURRENT = 4
+    const MAX_CONCURRENT = 6
     let activeLoads = 0
 
     const loadNext = () => {

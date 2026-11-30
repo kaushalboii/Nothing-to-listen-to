@@ -4,7 +4,7 @@ const normalizedBase = rawBase.endsWith('/') ? rawBase.slice(0, -1) : rawBase
 const mediaConfig = {
   enabled: true,
   baseUrl: import.meta.env.VITE_TEXTURES_BASE_URL ?? `${normalizedBase}/media`,
-  preload: 'first', // 'first' preloads layer 0 instantly for sub-second startup, streaming subsequent layers progressively
+  preload: 'v0', // 'v0' reveals layer 0 instantly and streams all 47 layers in background so all 10,000 cells display real album art without blocking
   compressionFormat: 'dds',
   versions: [
     {

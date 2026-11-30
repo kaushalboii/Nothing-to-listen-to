@@ -43,16 +43,14 @@ export const Intro = () => {
     if (
       !state.preset ||
       (isMobile && state.preset !== VOROFORCE_PRESET.mobile) ||
-      (!isMobile &&
-        (state.preset === VOROFORCE_PRESET.mobile ||
-          state.preset === VOROFORCE_PRESET.depth))
+      (!isMobile && (state.preset === VOROFORCE_PRESET.mobile || !state.preset))
     ) {
       state.setPreset(
         isMobile ? VOROFORCE_PRESET.mobile : VOROFORCE_PRESET.minimal,
       )
     }
-    if (!state.cellLimit || state.cellLimit === CELL_LIMIT.min) {
-      state.setCellLimit(CELL_LIMIT.xxs)
+    if (!state.cellLimit) {
+      state.setCellLimit(isMobile ? CELL_LIMIT.xs : CELL_LIMIT.full)
     }
 
     // Auto-advance within 500ms so visitors never experience a stalled black screen

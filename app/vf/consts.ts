@@ -73,6 +73,7 @@ export enum CELL_LIMIT {
   xxs = 1000,
   xs = 5000,
   full = 10000,
+  sm = 25000,
 }
 
 export const CELL_LIMIT_ITEMS = [
@@ -94,6 +95,10 @@ export const CELL_LIMIT_ITEMS = [
   {
     value: CELL_LIMIT.min,
     label: '216 (Compact • Top Trending)',
+  },
+  {
+    value: CELL_LIMIT.sm,
+    label: '25,000 (Deep Space • 100% Unique)',
   },
 ]
 

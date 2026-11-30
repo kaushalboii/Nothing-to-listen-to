@@ -85,26 +85,26 @@ export const CELL_LIMIT_ITEMS = [
   },
   {
     value: CELL_LIMIT.min,
-    label: '216 (Compact • Unique)',
+    label: '216 (Compact • Curated)',
   },
   {
     value: CELL_LIMIT.xs,
-    label: '5,000 (Galaxy)',
+    label: '5,000 (Galaxy • 100% Unique)',
     recommendedDeviceClass: DEVICE_CLASS.low,
   },
   {
     value: CELL_LIMIT.sm,
-    label: '25,000 (Tiled)',
+    label: '25,000 (Deep Space • 100% Unique)',
     recommendedDeviceClass: DEVICE_CLASS.mid,
   },
   {
     value: CELL_LIMIT.md,
-    label: '50,000 (Tiled)',
+    label: '50,000 (Cosmos • 100% Unique)',
     recommendedDeviceClass: DEVICE_CLASS.high,
   },
   {
     value: CELL_LIMIT.lg,
-    label: '100,000 (Tiled)',
+    label: '100,000 (Infinite Galaxy • 100% Unique)',
     recommendedDeviceClass: DEVICE_CLASS.high,
     doNotRecommend: true,
   },

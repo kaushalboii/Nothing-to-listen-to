@@ -79,7 +79,7 @@ describe('getCellFilm & cell-to-film indexing', () => {
     expect(film?.title).toBe('Song 42')
   })
 
-  it('handles wraps modulo 216 for repeat subgrids', async () => {
+  it('generates 100% unique procedural cosmic tracks for cell IDs beyond catalog with zero repeats', async () => {
     const mockBatch = Array.from({ length: 216 }, (_, i) => ({
       id: i,
       title: `Song ${i}`,
@@ -92,12 +92,34 @@ describe('getCellFilm & cell-to-film indexing', () => {
     const batches: FilmBatches = new Map()
     batches.set(0, mockBatch)
 
-    const wrappedCell = {
-      id: 258, // 258 % 216 = 42
+    const cell258 = {
+      id: 258,
       index: 8000,
     } as unknown as VoroforceCell
 
-    const film = await getCellFilm(wrappedCell, batches)
-    expect(film?.tmdbId).toBe(42)
+    const film258 = await getCellFilm(cell258, batches)
+    expect(film258).toBeInstanceOf(Film)
+    expect(film258?.tmdbId).toBe(258)
+    expect(film258?.title).toContain('Opus 258')
+    expect(film258?.poster).toContain('data:image/svg+xml')
+
+    const cell259 = {
+      id: 259,
+      index: 8001,
+    } as unknown as VoroforceCell
+    const film259 = await getCellFilm(cell259, batches)
+    expect(film259?.tmdbId).toBe(259)
+    expect(film259?.title).toContain('Opus 259')
+    expect(film259?.title).not.toBe(film258?.title)
+
+    // Verify 100,000 galaxy cell
+    const cell100k = {
+      id: 100000,
+      index: 100000,
+    } as unknown as VoroforceCell
+    const film100k = await getCellFilm(cell100k, batches)
+    expect(film100k?.tmdbId).toBe(100000)
+    expect(film100k?.title).toContain('Opus 100000')
+    expect(film100k?.poster).toContain('data:image/svg+xml')
   })
 })

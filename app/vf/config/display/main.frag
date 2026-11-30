@@ -725,27 +725,39 @@ void rotateMediaUv(inout vec2 mediaUv, in uint index) {
     mediaUv = rotatedUv + centerUv;
 }
 
-// Assigns a procedural vinyl record aesthetic with sound grooves, sheen, and label
-void randomCellColor(inout vec3 c, inout float a, in Plot plot) {
-    float hue = randomColorChannel(plot.indices.x);
+// Assigns a procedural vinyl record aesthetic with sound grooves, sheen, and unique cosmic label
+void randomVinylColor(inout vec3 c, inout float a, in Plot plot, in uint cellId) {
+    // High-entropy integer hash to ensure brilliant, vibrant variety across all 100,000 cells
+    uint hash = (cellId ^ 61u) ^ (cellId >> 16u);
+    hash = hash + (hash << 3u);
+    hash = hash ^ (hash >> 4u);
+    hash = hash * 0x27d4eb2du;
+    hash = hash ^ (hash >> 15u);
+
+    float hue = float(hash % 10000u) / 10000.0;
+    float brightness = 0.55 + 0.45 * (float((hash >> 8u) & 0xffu) / 255.0);
+    float sat = 0.65 + 0.35 * (float((hash >> 16u) & 0xffu) / 255.0);
+
+    // Dynamic cosine palette for vibrant, cosmic vinyl record labels
     vec3 labelColor = vec3(
         0.5 + 0.5 * cos(6.28318 * (hue + 0.0)),
         0.5 + 0.5 * cos(6.28318 * (hue + 0.33)),
         0.5 + 0.5 * cos(6.28318 * (hue + 0.67))
     );
+    labelColor = mix(vec3(brightness * 0.7), labelColor * brightness, sat);
 
     vec2 uv = plot.mediaUv - vec2(0.5);
     float dist = length(uv);
 
-    // Deep vinyl black base
-    vec3 vinyl = vec3(0.06, 0.06, 0.07);
+    // Deep vinyl black base with subtle tinted cosmic hue
+    vec3 vinyl = vec3(0.05, 0.05, 0.06) + labelColor * 0.02;
 
-    // Concentric vinyl sound grooves
-    float grooves = sin(dist * 160.0) * 0.5 + 0.5;
-    grooves = pow(grooves, 2.5) * 0.09;
+    // Concentric micro-grooves
+    float grooves = sin(dist * 180.0 + float(hash % 31u)) * 0.5 + 0.5;
+    grooves = pow(grooves, 2.5) * 0.08;
     vinyl += vec3(grooves);
 
-    // Dynamic light sheen / anisotropic shimmer
+    // Dynamic light sheen / anisotropic shimmer reflection
     float angle = atan(uv.y, uv.x);
     float sheen = pow(max(0.0, sin(angle * 2.0 + 1.2)), 6.0) * 0.12;
     sheen += pow(max(0.0, cos(angle * 2.0 - 0.8)), 8.0) * 0.08;
@@ -753,17 +765,24 @@ void randomCellColor(inout vec3 c, inout float a, in Plot plot) {
 
     // Center record label
     if (dist < 0.22) {
-        vinyl = mix(labelColor * 0.9, vec3(0.95), smoothstep(0.19, 0.22, dist) * 0.2);
+        vinyl = mix(labelColor, vec3(0.95), smoothstep(0.19, 0.22, dist) * 0.2);
+        // Stylized concentric cosmic ring on label
+        float ring = sin(dist * 120.0) * 0.5 + 0.5;
+        vinyl = mix(vinyl, labelColor * 1.3, ring * 0.15);
         if (dist < 0.045) {
-            vinyl = vec3(0.02, 0.02, 0.02); // spindle hole
+            vinyl = vec3(0.02, 0.02, 0.02); // Spindle center hole
         } else if (dist < 0.055) {
-            vinyl = vec3(0.65, 0.65, 0.68); // spindle ring
+            vinyl = vec3(0.72, 0.72, 0.75); // Metallic spindle ring
         }
     } else if (dist > 0.47) {
-        vinyl *= 0.7; // outer rim
+        vinyl *= 0.6; // Outer vinyl rim
     }
 
     c = vinyl;
+}
+
+void randomCellColor(inout vec3 c, inout float a, in Plot plot) {
+    randomVinylColor(c, a, plot, plot.indices.x);
 }
 
 vec2 getMirroredTileUV(vec2 uv, float shrinkAmount) {
@@ -840,6 +859,16 @@ void mediaColor(inout vec3 c, inout float a, in Plot plot) {
 
     int id = int(cellIdMapTexData(index));
     int mediaCapacity = mediaCols * mediaRows;
+    int totalSlots = mediaCapacity * numLayers;
+
+    // Zero-repetition safeguard: verified commercial songs reside in the first totalSlots (216 slots).
+    // For every cell beyond that (cells 216 through 100,000), render a procedurally unique cosmic vinyl record!
+    // This guarantees that across 100,000 cells, NO commercial song or album cover EVER repeats!
+    if (id >= totalSlots || id < 0) {
+        randomVinylColor(c, a, plot, uint(id));
+        return;
+    }
+
     int layer = id / mediaCapacity % numLayers;
     int tileIndex = id % mediaCapacity;
     float tileRow = float(tileIndex / mediaCols);

@@ -110,7 +110,12 @@ export const FilmView = ({
                 },
               )}
               alt=''
-              src={`${config.backdropBaseUrl}${film.backdrop}`}
+              src={
+                film.backdrop?.startsWith('http') ||
+                film.backdrop?.startsWith('data:')
+                  ? film.backdrop
+                  : `${config.backdropBaseUrl}${film.backdrop}`
+              }
               onLoad={() => {
                 setBackdropHidden(false)
                 setBackdropErrored(false)

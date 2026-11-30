@@ -24,7 +24,7 @@ export const FilmPoster = ({
   let src = ''
   if (useLocalFallback) {
     src = `${normalizedBase}/media/single/${film.tmdbId ?? 0}.jpg`
-  } else if (film.poster?.startsWith('http')) {
+  } else if (film.poster?.startsWith('http') || film.poster?.startsWith('data:')) {
     src = film.poster
   } else if (film.poster?.startsWith('/')) {
     src = `${normalizedBase}${film.poster}`

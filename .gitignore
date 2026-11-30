@@ -34,4 +34,4 @@ public/tmp.webm
 /test-results/
 /playwright-report/
 /blob-report/
-/playwright/.cache/
+/playwright/.cache/scripts/dxt1_encoder

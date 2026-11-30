@@ -40,7 +40,7 @@ export const initVoroforce = ({
       state.setPreset(VOROFORCE_PRESET.minimal)
     }
     if (!state.cellLimit || state.cellLimit === CELL_LIMIT.min) {
-      state.setCellLimit(CELL_LIMIT.xs)
+      state.setCellLimit(CELL_LIMIT.xxs)
     }
     if (state.deviceClass === DEVICE_CLASS.mobile || !state.deviceClass) {
       state.setDeviceClass(DEVICE_CLASS.high)

@@ -82,7 +82,7 @@ export function CoreSettingsWidget({
   const [cellLimit, setCellLimit] = useState<CELL_LIMIT | undefined>(
     storeCellLimit && (!isMobile ? true : storeCellLimit <= CELL_LIMIT.xs)
       ? storeCellLimit
-      : CELL_LIMIT.xs,
+      : CELL_LIMIT.xxs,
   )
 
   const [isDirty, setIsDirty] = useState(false)
@@ -160,10 +160,10 @@ export function CoreSettingsWidget({
             setStorePreset(newPreset)
             setStoreCellLimit(
               isMobile
-                ? CELL_LIMIT.xs
+                ? CELL_LIMIT.xxs
                 : isDefined(cellLimit)
                   ? cellLimit
-                  : CELL_LIMIT.xs,
+                  : CELL_LIMIT.xxs,
             )
             setPlayedIntro(true)
             onSubmit?.()

@@ -52,7 +52,7 @@ export const Intro = () => {
       )
     }
     if (!state.cellLimit || state.cellLimit === CELL_LIMIT.min) {
-      state.setCellLimit(CELL_LIMIT.xs)
+      state.setCellLimit(CELL_LIMIT.xxs)
     }
 
     // Auto-advance within 500ms so visitors never experience a stalled black screen

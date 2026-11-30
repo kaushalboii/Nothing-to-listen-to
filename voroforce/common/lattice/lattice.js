@@ -81,7 +81,11 @@ export function generateCenterOutwardSubgridsAndAssignCellIds(
   const SUBGRID_ROWS = subgridConfig.rows // 18
   const SUBGRID_COLS = subgridConfig.cols // 12
   const SUBGRID_SIZE = SUBGRID_ROWS * SUBGRID_COLS
-  const SUBGRID_MAX_SUPPORTED_CAPACITY = subgridConfig.totalCapacity
+  const SUBGRID_MAX_SUPPORTED_CAPACITY = Math.max(
+    subgridConfig.totalCapacity || 216,
+    elementCount,
+    1000,
+  )
 
   // Result array to store coordinates
   const result = []

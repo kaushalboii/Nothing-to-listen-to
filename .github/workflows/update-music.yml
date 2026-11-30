@@ -84,9 +84,24 @@ jobs:
             echo "Working tree is clean."
           else
             git commit -m "chore(sync): automated music releases & atlas refresh [$(date -u +'%Y-%m-%d %H:%M UTC')]"
-            git pull --rebase origin main || true
-            for i in 1 2 3; do
-              git push origin main && break || (git pull --rebase origin main && sleep 3)
+            for i in 1 2 3 4 5; do
+              if git push origin main; then
+                echo "Successfully pushed to origin/main"
+                break
+              fi
+              echo "Push rejected, attempting to rebase onto latest main..."
+              if git pull --rebase origin main; then
+                echo "Clean rebase successful, retrying push..."
+              else
+                echo "Rebase conflict occurred. Aborting rebase and force-updating our changes on top..."
+                git rebase --abort || true
+                git stash || true
+                git pull origin main --no-edit || git reset --hard origin/main
+                python3 scripts/sync-music.py || true
+                git add public/json/ public/media/
+                git commit -m "chore(sync): automated music releases & atlas refresh [$(date -u +'%Y-%m-%d %H:%M UTC')]" || true
+              fi
+              sleep 3
             done
           fi
 

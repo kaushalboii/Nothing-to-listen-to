@@ -566,9 +566,9 @@ def main():
         "popularity": 99.8
     }
 
-    # Prepend new record and re-index to keep exact 216 Voroforce grid
+    # Prepend new record and re-index to keep catalog size up to 1000 unique songs
     updated_records = [new_record]
-    for r in records[:215]:
+    for r in records[:999]:
         r_copy = dict(r)
         r_copy["id"] = len(updated_records)
         updated_records.append(r_copy)

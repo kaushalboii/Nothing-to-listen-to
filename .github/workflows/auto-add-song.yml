@@ -100,6 +100,7 @@ jobs:
 
       # SUCCESS FLOW
       - name: Commit and push changes if verified
+        id: commit_push
         if: steps.ingest.outcome == 'success'
         run: |
           SONG_TITLE="${{ steps.ingest.outputs.resolved_title }}"
@@ -109,38 +110,67 @@ jobs:
           if [ -z "$SONG_TITLE" ]; then
             SONG_TITLE="Community Requested Song"
           fi
+          ISSUE_NUM="${{ github.event.issue.number }}"
           git config --global user.name "kaushalboii"
           git config --global user.email "124547139+kaushalboii@users.noreply.github.com"
           git add public/json/ public/media/
           if git diff --staged --quiet; then
             echo "Working tree is clean."
           else
-            git commit -m "feat(music): auto-add requested song '${SONG_TITLE}' (Issue #${{ github.event.issue.number }})"
-            git pull --rebase origin main || true
-            for i in 1 2 3; do
-              git push origin main && break || (git pull --rebase origin main && sleep 3)
+            git commit -m "feat(music): auto-add requested song '${SONG_TITLE}' (Issue #${ISSUE_NUM})"
+            pushed=0
+            for i in 1 2 3 4 5; do
+              if git push origin main; then
+                pushed=1
+                echo "Successfully pushed to origin/main"
+                break
+              fi
+              echo "Push rejected, attempting to rebase onto latest main..."
+              if git pull --rebase origin main; then
+                echo "Clean rebase successful, retrying push..."
+              else
+                echo "Rebase conflict occurred. Aborting rebase and syncing cleanly..."
+                git rebase --abort || true
+                git stash || true
+                git pull origin main --no-edit || git reset --hard origin/main
+                python3 scripts/request-song.py \
+                  "${{ steps.parse.outputs.link }}" \
+                  --title "${{ steps.parse.outputs.title }}" \
+                  --artist "${{ steps.parse.outputs.artist }}" \
+                  --lang "${{ steps.parse.outputs.lang }}" \
+                  --link "${{ steps.parse.outputs.link }}" \
+                  --issue-number "${ISSUE_NUM}" || true
+                git add public/json/ public/media/
+                git commit -m "feat(music): auto-add requested song '${SONG_TITLE}' (Issue #${ISSUE_NUM})" || true
+              fi
+              sleep 3
             done
+
+            if [ "$pushed" -ne 1 ]; then
+              echo "Error: Failed to push to origin/main after retries."
+              exit 1
+            fi
           fi
 
       - name: Set up Node.js
-        if: steps.ingest.outcome == 'success'
+        if: steps.ingest.outcome == 'success' && steps.commit_push.outcome == 'success'
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: 'npm'
 
       - name: Install Node dependencies
-        if: steps.ingest.outcome == 'success'
+        if: steps.ingest.outcome == 'success' && steps.commit_push.outcome == 'success'
         run: npm ci
 
       - name: Build project
-        if: steps.ingest.outcome == 'success'
+        if: steps.ingest.outcome == 'success' && steps.commit_push.outcome == 'success'
         env:
           BASE_PATH: /Nothing-to-listen-to/
         run: npm run build
 
       - name: Deploy to gh-pages branch
-        if: steps.ingest.outcome == 'success'
+        if: steps.ingest.outcome == 'success' && steps.commit_push.outcome == 'success'
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -148,19 +178,19 @@ jobs:
           force_orphan: true
 
       - name: Upload artifact for GitHub Actions Pages
-        if: steps.ingest.outcome == 'success'
+        if: steps.ingest.outcome == 'success' && steps.commit_push.outcome == 'success'
         continue-on-error: true
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist
 
       - name: Deploy to GitHub Actions Pages
-        if: steps.ingest.outcome == 'success'
+        if: steps.ingest.outcome == 'success' && steps.commit_push.outcome == 'success'
         continue-on-error: true
         uses: actions/deploy-pages@v4
 
       - name: Comment and Close Issue on Success
-        if: steps.ingest.outcome == 'success'
+        if: steps.ingest.outcome == 'success' && steps.commit_push.outcome == 'success'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -179,7 +209,7 @@ jobs:
 
       # FAILURE / MANUAL REVIEW NOTIFICATION FLOW
       - name: Notify Maintainer on Verification Failure
-        if: steps.ingest.outcome != 'success'
+        if: always() && steps.parse.outcome == 'success' && (steps.ingest.outcome != 'success' || steps.commit_push.outcome != 'success')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

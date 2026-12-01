@@ -1,15 +1,18 @@
 import { audioCache } from '../../../services/audio-cache'
 
+// Live CORS-enabled streaming mirrors inspired by SoulSync (https://github.com/itslokeshx/SoulSync)
 const SAAVN_API_ENDPOINTS = [
   'https://saavn.sumit.co/api/search/songs',
-  'https://saavn.dev/api/search/songs',
-  'https://saavn.me/search/songs',
 ]
+const AUDIUS_SEARCH_ENDPOINT =
+  'https://discoveryprovider.audius.co/v1/tracks/search'
+const ITUNES_SEARCH_ENDPOINT = 'https://itunes.apple.com/search'
 
-const PERSISTENT_STREAM_CACHE_KEY = 'ntlt-stream-cache-v2'
+const PERSISTENT_STREAM_CACHE_KEY = 'ntlt-stream-cache-v3'
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
 
 const memoryStreamCache = new Map<string, string | null>()
+const inflightResolutions = new Map<string, Promise<string | null>>()
 
 function getPersistentCache(): Record<
   string,
@@ -73,12 +76,17 @@ function tokenize(value: string): string[] {
 
 interface SaavnSongResult {
   name?: string
+  title?: string
   duration?: number
+  primaryArtists?: string
+  artist?: string
   artists?: {
     primary?: Array<{ name?: string }>
     all?: Array<{ name?: string }>
   }
   downloadUrl?: Array<{ quality?: string; url?: string; link?: string }>
+  download_url?: Array<{ quality?: string; url?: string; link?: string }>
+  media_url?: Array<{ quality?: string; url?: string; link?: string }>
 }
 
 function pickBestAudioUrl(
@@ -97,19 +105,20 @@ function pickBestAudioUrl(
   let bestUrl: string | null = null
 
   for (const item of results) {
-    const downloads = item.downloadUrl
+    const downloads = item.downloadUrl ?? item.download_url ?? item.media_url
     if (!downloads || downloads.length === 0) continue
 
-    const candidateRawTitle = cleanText(item.name || '')
+    const rawName = item.name || item.title || ''
+    const candidateRawTitle = cleanText(rawName)
     const candidateTitleLower = candidateRawTitle.toLowerCase()
-    const candidateTitleTokens = tokenize(item.name || '')
+    const candidateTitleTokens = tokenize(rawName)
 
     const candidateArtists = [
-      ...(item.artists?.primary ?? []),
-      ...(item.artists?.all ?? []),
-    ]
-      .map((a) => a.name || '')
-      .join(' ')
+      item.primaryArtists || '',
+      item.artist || '',
+      ...(item.artists?.primary ?? []).map((a) => a.name || ''),
+      ...(item.artists?.all ?? []).map((a) => a.name || ''),
+    ].join(' ')
     const candidateArtistTokens = tokenize(candidateArtists)
 
     let titleOverlap = 0
@@ -176,7 +185,10 @@ function pickBestAudioUrl(
         downloads[downloads.length - 1]
     }
 
-    const rawUrl = bestDownload?.url || bestDownload?.link
+    const rawUrl = (bestDownload?.url || bestDownload?.link || '').replace(
+      /&amp;/g,
+      '&',
+    )
     if (!rawUrl) continue
 
     const normalizedUrl = rawUrl.replace(/^http:\/\//i, 'https://')
@@ -214,12 +226,88 @@ async function querySaavnEndpoint(
   }
 }
 
+async function queryAudiusFallback(
+  query: string,
+  title: string,
+  artist: string,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 3500)
+  const onAbort = () => controller.abort()
+  signal?.addEventListener('abort', onAbort, { once: true })
+
+  try {
+    const url = `${AUDIUS_SEARCH_ENDPOINT}?query=${encodeURIComponent(query)}&app_name=nothingtolistento`
+    const resp = await fetch(url, { signal: controller.signal })
+    if (!resp.ok) return null
+    const json = await resp.json()
+    const items = Array.isArray(json?.data) ? json.data : []
+    const titleTokens = tokenize(title)
+    const artistTokens = tokenize(artist)
+
+    for (const item of items) {
+      if (!item?.id || !item?.is_streamable) continue
+      const tTok = tokenize(item.title || '')
+      const aTok = tokenize(item.user?.name || '')
+      const tMatch =
+        titleTokens.length > 0 &&
+        titleTokens.every((t) => tTok.includes(t))
+      const aMatch =
+        artistTokens.length === 0 ||
+        artistTokens.some((a) => aTok.includes(a))
+      if (tMatch && aMatch) {
+        return `https://discoveryprovider.audius.co/v1/tracks/${item.id}/stream?app_name=nothingtolistento`
+      }
+    }
+    return null
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timeout)
+    signal?.removeEventListener('abort', onAbort)
+  }
+}
+
+async function queryItunesFallback(
+  query: string,
+  title: string,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 3500)
+  const onAbort = () => controller.abort()
+  signal?.addEventListener('abort', onAbort, { once: true })
+
+  try {
+    const url = `${ITUNES_SEARCH_ENDPOINT}?term=${encodeURIComponent(query)}&media=music&entity=song&limit=5`
+    const resp = await fetch(url, { signal: controller.signal })
+    if (!resp.ok) return null
+    const json = await resp.json()
+    const results = Array.isArray(json?.results) ? json.results : []
+    const titleTokens = tokenize(title)
+    for (const r of results) {
+      const preview = r?.previewUrl
+      if (!preview || typeof preview !== 'string') continue
+      const candTok = tokenize(r.trackName || '')
+      if (titleTokens.some((t) => candTok.includes(t))) {
+        return preview
+      }
+    }
+    return results[0]?.previewUrl ?? null
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timeout)
+    signal?.removeEventListener('abort', onAbort)
+  }
+}
+
 /**
  * Resolves high-fidelity, ad-free direct audio stream for a track.
- * 1. Checks memory cache first.
- * 2. Checks persistent localStorage cache next (0ms latency, zero API calls).
- * 3. Falls back through multiple redundant mirrors with fast timeouts.
- * 4. Checks local CacheStorage for immediate offline/blob playback.
+ * 1. Checks memory cache & persistent localStorage cache (0ms latency).
+ * 2. Queries SoulSync-compatible JioSaavn 320kbps lossless mirrors.
+ * 3. Falls back cleanly through open-source Audius streams & iTunes CDN preview before YouTube.
  */
 export async function resolveAdFreeAudioStream(
   track: { title: string; artist: string; albumTitle?: string },
@@ -240,37 +328,79 @@ export async function resolveAdFreeAudioStream(
     return cachedEntry.url
   }
 
-  const preferLowData = audioCache.isDataSaverActive()
-  const cleanedTitle = cleanText(track.title)
-  const primaryArtist = cleanText((track.artist || '').split(/[,&]/)[0] || '')
-  const searchQueries = [
-    `${cleanedTitle} ${primaryArtist}`.trim(),
-    cleanedTitle,
-  ].filter((q, idx, arr) => q.length > 0 && arr.indexOf(q) === idx)
+  // Deduplicate concurrent resolutions for the same track
+  const existingInflight = inflightResolutions.get(cacheKey)
+  if (existingInflight) {
+    return existingInflight
+  }
 
-  // 3. Multi-endpoint query loop
-  for (const endpoint of SAAVN_API_ENDPOINTS) {
-    for (const query of searchQueries) {
-      if (signal?.aborted) return null
-      const results = await querySaavnEndpoint(endpoint, query, signal)
-      if (results.length > 0) {
-        const audioUrl = pickBestAudioUrl(
-          results,
-          track.title,
-          track.artist,
-          preferLowData,
-        )
-        if (audioUrl) {
-          memoryStreamCache.set(cacheKey, audioUrl)
-          setPersistentCache(cacheKey, audioUrl)
-          return audioUrl
+  const resolvePromise = (async (): Promise<string | null> => {
+    const preferLowData = audioCache.isDataSaverActive()
+    const cleanedTitle = cleanText(track.title)
+    const primaryArtist = cleanText((track.artist || '').split(/[,&]/)[0] || '')
+    const searchQueries = [
+      `${cleanedTitle} ${primaryArtist}`.trim(),
+      cleanedTitle,
+    ].filter((q, idx, arr) => q.length > 0 && arr.indexOf(q) === idx)
+
+    // 3. Tier 1: JioSaavn 320kbps / 160kbps lossless mirrors (SoulSync engine)
+    for (const endpoint of SAAVN_API_ENDPOINTS) {
+      for (const query of searchQueries) {
+        if (signal?.aborted) return null
+        const results = await querySaavnEndpoint(endpoint, query, signal)
+        if (results.length > 0) {
+          const audioUrl = pickBestAudioUrl(
+            results,
+            track.title,
+            track.artist,
+            preferLowData,
+          )
+          if (audioUrl) {
+            memoryStreamCache.set(cacheKey, audioUrl)
+            setPersistentCache(cacheKey, audioUrl)
+            return audioUrl
+          }
         }
       }
     }
-  }
 
-  memoryStreamCache.set(cacheKey, null)
-  return null
+    // 4. Tier 2: Open-source Audius full-length stream -> iTunes CDN preview
+    const primaryQuery = searchQueries[0] || track.title
+    if (!signal?.aborted) {
+      const audiusUrl = await queryAudiusFallback(
+        primaryQuery,
+        track.title,
+        track.artist,
+        signal,
+      )
+      if (audiusUrl) {
+        memoryStreamCache.set(cacheKey, audiusUrl)
+        setPersistentCache(cacheKey, audiusUrl)
+        return audiusUrl
+      }
+    }
+
+    if (!signal?.aborted) {
+      const itunesUrl = await queryItunesFallback(
+        primaryQuery,
+        track.title,
+        signal,
+      )
+      if (itunesUrl) {
+        memoryStreamCache.set(cacheKey, itunesUrl)
+        setPersistentCache(cacheKey, itunesUrl)
+        return itunesUrl
+      }
+    }
+
+    memoryStreamCache.set(cacheKey, null)
+    return null
+  })().finally(() => {
+    inflightResolutions.delete(cacheKey)
+  })
+
+  inflightResolutions.set(cacheKey, resolvePromise)
+  return resolvePromise
 }
 
 /**

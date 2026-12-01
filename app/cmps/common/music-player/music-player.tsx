@@ -89,6 +89,7 @@ export const MusicPlayer = () => {
   const [streamMode, setStreamMode] = useState<StreamMode>('resolving')
   const [audioUrl, setAudioUrl] = useState<string | null>(null)
   const [isOfflineCached, setIsOfflineCached] = useState(false)
+  const [retriedAudioError, setRetriedAudioError] = useState(false)
   const [isPlaying, setIsPlaying] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
@@ -302,6 +303,7 @@ export const MusicPlayer = () => {
       setStreamMode('resolving')
       setAudioUrl(null)
       setIsOfflineCached(false)
+      setRetriedAudioError(false)
       setIsPlaying(false)
       setCurrentTime(0)
       setDuration(0)
@@ -309,6 +311,7 @@ export const MusicPlayer = () => {
       return
     }
 
+    setRetriedAudioError(false)
     if (activeTrack.audioUrl) {
       setAudioUrl(activeTrack.audioUrl)
       setStreamMode('audio')
@@ -687,7 +690,20 @@ export const MusicPlayer = () => {
             }
           }}
           onError={() => {
-            setStreamMode('youtube')
+            if (!retriedAudioError && activeTrack) {
+              setRetriedAudioError(true)
+              setStreamMode('resolving')
+              void resolveAdFreeAudioStream(activeTrack).then((freshUrl) => {
+                if (freshUrl && freshUrl !== audioUrl) {
+                  setAudioUrl(freshUrl)
+                  setStreamMode('audio')
+                } else {
+                  setStreamMode('youtube')
+                }
+              })
+            } else {
+              setStreamMode('youtube')
+            }
           }}
         />
       )}

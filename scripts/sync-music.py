@@ -797,11 +797,9 @@ def main():
         if len(final_records) >= TARGET_CATALOG_SIZE:
             break
         key = f"{req.get('artist', '')} - {req.get('title', '')}".lower()
-        title_key = req.get("title", "").lower()
-        if key in master_seen or title_key in master_seen:
+        if key in master_seen:
             continue
         master_seen.add(key)
-        master_seen.add(title_key)
         idx = len(final_records)
         r_copy = dict(req)
         r_copy["id"] = idx
@@ -815,10 +813,9 @@ def main():
         title = item["title"]
         artist = item["artist"]
         key = f"{artist} - {title}".lower()
-        if key in master_seen or title.lower() in master_seen:
+        if key in master_seen:
             continue
         master_seen.add(key)
-        master_seen.add(title.lower())
 
         idx = len(final_records)
         vid = item["youtube_id"]
@@ -865,11 +862,9 @@ def main():
         if len(final_records) >= TARGET_CATALOG_SIZE:
             break
         key = f"{r.get('artist', '')} - {r.get('title', '')}".lower()
-        title_key = r.get("title", "").lower()
-        if key in master_seen or title_key in master_seen:
+        if key in master_seen:
             continue
         master_seen.add(key)
-        master_seen.add(title_key)
 
         idx = len(final_records)
         r_copy = dict(r)
@@ -994,15 +989,26 @@ def main():
         json.dump(status_data, f, indent=2)
     log(f"Successfully wrote {STATUS_OUTPUT}")
 
-    # 9. Download Thumbnails & Build DXT1 DDS WebGL Texture Atlas
-    log("=== Processing Media & Building WebGL DXT1 DDS Texture Atlas ===")
+    # 9. Download Thumbnails & Rebuild All Changed WebGL Texture Atlas Layers (prevents 0.json vs atlas drift)
+    log("=== Processing Media & Rebuilding Changed WebGL Texture Atlas Layers ===")
     COLS = 18
     ROWS = 12
     TILE_W = 110
     TILE_H = 165
     ATLAS_W = COLS * TILE_W  # 1980
     ATLAS_H = ROWS * TILE_H  # 1980
-    atlas_pixels = bytearray(ATLAS_W * ATLAS_H * 3)
+    TILES_PER_LAYER = COLS * ROWS  # 216
+    num_layers = (len(final_records) + TILES_PER_LAYER - 1) // TILES_PER_LAYER
+
+    old_by_id = {i: (r.get("artwork") or r.get("poster_path") or "") for i, r in enumerate(existing_records)}
+    changed_layers = set()
+    for i, r in enumerate(final_records):
+        art = r.get("artwork") or r.get("poster_path") or ""
+        if i >= len(existing_records) or old_by_id.get(i) != art:
+            changed_layers.add(i // TILES_PER_LAYER)
+    changed_layers.add(0)  # always refresh layer 0
+
+    log(f"Detected {len(changed_layers)} changed atlas layers out of {num_layers}: {sorted(changed_layers)[:10]}{'...' if len(changed_layers) > 10 else ''}")
 
     def process_item(item):
         idx = item["id"]
@@ -1011,42 +1017,43 @@ def main():
         pixels = process_thumbnail_and_tile(idx, art, vid, TILE_W, TILE_H)
         return idx, pixels
 
-    with ThreadPoolExecutor(max_workers=10) as executor:
-        results = list(executor.map(process_item, final_records[:216]))
+    for layer_idx in sorted(changed_layers):
+        start_idx = layer_idx * TILES_PER_LAYER
+        layer_items = final_records[start_idx : start_idx + TILES_PER_LAYER]
+        if not layer_items:
+            continue
+        atlas_pixels = bytearray(ATLAS_W * ATLAS_H * 3)
+        with ThreadPoolExecutor(max_workers=12) as executor:
+            results = list(executor.map(process_item, layer_items))
 
-    for idx, pixels in results:
-        col = idx % COLS
-        row = idx // COLS
-        ox = col * TILE_W
-        oy = row * TILE_H
+        for idx, pixels in results:
+            tile_pos = idx % TILES_PER_LAYER
+            col = tile_pos % COLS
+            row = tile_pos // COLS
+            ox = col * TILE_W
+            oy = row * TILE_H
+            if pixels and len(pixels) == TILE_W * TILE_H * 3:
+                for ty in range(TILE_H):
+                    src_row = ty * TILE_W * 3
+                    dst_row = ((oy + ty) * ATLAS_W + ox) * 3
+                    atlas_pixels[dst_row : dst_row + TILE_W * 3] = pixels[src_row : src_row + TILE_W * 3]
 
-        if pixels and len(pixels) == TILE_W * TILE_H * 3:
-            for ty in range(TILE_H):
-                src_row = ty * TILE_W * 3
-                dst_row = ((oy + ty) * ATLAS_W + ox) * 3
-                atlas_pixels[dst_row : dst_row + TILE_W * 3] = pixels[src_row : src_row + TILE_W * 3]
-
-    log("Encoding master DXT1 DDS texture atlas...")
-    dds_data = encode_dxt1(atlas_pixels, ATLAS_W, ATLAS_H)
-    for d in ["high", "mid", "low"]:
-        dds_path = os.path.join(PROJECT_DIR, "public", "media", d, "dds", "0.dds")
-        with open(dds_path, "wb") as f:
-            f.write(dds_data)
-        log(f"Wrote {dds_path} ({len(dds_data):,} bytes)")
-
-    # Also save mobile JPEG atlas for devices without DDS (iOS/Android WebGL)
-    if HAS_PIL:
-        try:
-            from PIL import Image
-            img = Image.frombytes("RGB", (ATLAS_W, ATLAS_H), bytes(atlas_pixels))
-            for d in ["high", "mid", "low"]:
-                jpg_dir = os.path.join(PROJECT_DIR, "public", "media", d, "jpg")
-                os.makedirs(jpg_dir, exist_ok=True)
-                jpg_path = os.path.join(jpg_dir, "0.jpg")
-                img.save(jpg_path, "JPEG", quality=85)
-                log(f"Wrote mobile JPEG atlas: {jpg_path}")
-        except Exception as e:
-            log(f"Notice saving mobile JPEG atlas: {e}")
+        dds_data = encode_dxt1(atlas_pixels, ATLAS_W, ATLAS_H)
+        for d in ["high", "mid", "low"]:
+            dds_path = os.path.join(PROJECT_DIR, "public", "media", d, "dds", f"{layer_idx}.dds")
+            with open(dds_path, "wb") as f:
+                f.write(dds_data)
+        if HAS_PIL:
+            try:
+                from PIL import Image
+                img = Image.frombytes("RGB", (ATLAS_W, ATLAS_H), bytes(atlas_pixels))
+                for d in ["high", "mid", "low"]:
+                    jpg_dir = os.path.join(PROJECT_DIR, "public", "media", d, "jpg")
+                    os.makedirs(jpg_dir, exist_ok=True)
+                    img.save(os.path.join(jpg_dir, f"{layer_idx}.jpg"), "JPEG", quality=85)
+            except Exception as e:
+                log(f"Notice saving JPEG atlas layer {layer_idx}: {e}")
+        log(f"  Rebuilt layer {layer_idx}/{num_layers - 1} ({len(layer_items)} tracks)")
 
     # Generate KTX (ETC2) texture atlases for Android/iOS WebGL2 mobile devices.
     # texture-compressor is in devDependencies and available after `npm ci` in GitHub Actions.

@@ -859,11 +859,10 @@ void mediaColor(inout vec3 c, inout float a, in Plot plot) {
 
     int id = int(cellIdMapTexData(index));
     int mediaCapacity = mediaCols * mediaRows;
-    int totalSlots = mediaCapacity * numLayers;
+    int totalSlots = min(10000, mediaCapacity * numLayers);
 
-    // Zero-repetition safeguard: verified commercial songs reside in the first totalSlots (216 slots).
-    // For every cell beyond that (cells 216 through 100,000), render a procedurally unique cosmic vinyl record!
-    // This guarantees that across 100,000 cells, NO commercial song or album cover EVER repeats!
+    // Zero-repetition safeguard: verified commercial songs reside in the first totalSlots (up to 10,000 real songs).
+    // For every cell beyond that (up to 25,000+), render a procedurally unique cosmic vinyl record!
     if (id >= totalSlots || id < 0) {
         randomVinylColor(c, a, plot, uint(id));
         return;
@@ -915,9 +914,9 @@ void mediaColor(inout vec3 c, inout float a, in Plot plot) {
     }
 
     // Dynamic fallback: if the atlas texture layer is still streaming from the network
-    // or unpopulated (black), seamlessly render a vibrant, glowing cosmic vinyl record.
-    // This guarantees that the galaxy NEVER displays pitch-black empty voids or dark corrugated meshes!
-    if (dot(c, c) < 0.003) {
+    // or unpopulated (black/dark padding), seamlessly render a vibrant cosmic vinyl record.
+    // This guarantees that the galaxy NEVER displays empty dark holes!
+    if (dot(c, c) < 0.015) {
         randomVinylColor(c, a, plot, uint(id));
         return;
     }

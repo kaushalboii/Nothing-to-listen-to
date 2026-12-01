@@ -8,17 +8,18 @@ Total 47 layers * 216 = 10,152 slots.
 import os
 import sys
 import json
+import hashlib
 import urllib.request
 import io
 import time
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
-from PIL import Image
+from PIL import Image, ImageDraw
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_DIR = os.path.dirname(SCRIPT_DIR)
 JSON_FILE = os.path.join(PROJECT_DIR, "public", "json", "0.json")
-TMP_COVERS = "/tmp/music_covers_10k"
+TMP_COVERS = "/tmp/music_covers_by_hash"
 ENCODER_BIN = os.path.join(SCRIPT_DIR, "dxt1_encoder")
 ENCODER_SRC = os.path.join(SCRIPT_DIR, "dxt1_encoder.c")
 
@@ -41,55 +42,97 @@ HEADERS = {
     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 }
 
+def make_vinyl_fallback(idx, size=(300, 300)):
+    w, h = size
+    r = int(60 + (idx * 59) % 180)
+    g = int(60 + (idx * 83) % 180)
+    b = int(60 + (idx * 107) % 180)
+    im = Image.new("RGB", (w, h), (16, 16, 22))
+    draw = ImageDraw.Draw(im)
+    cx, cy = w // 2, h // 2
+    rad = min(w, h) // 2 - 4
+    draw.ellipse((cx - rad, cy - rad, cx + rad, cy + rad), fill=(26, 26, 34), outline=(55, 55, 70))
+    for ring in (0.82, 0.68, 0.54):
+        rr = int(rad * ring)
+        draw.ellipse((cx - rr, cy - rr, cx + rr, cy + rr), outline=(42, 42, 54))
+    lbl = int(rad * 0.4)
+    draw.ellipse((cx - lbl, cy - lbl, cx + lbl, cy + lbl), fill=(r, g, b))
+    hole = max(4, int(rad * 0.08))
+    draw.ellipse((cx - hole, cy - hole, cx + hole, cy + hole), fill=(10, 10, 14))
+    return im
+
+
+def get_cover_cache_path(rec):
+    art = (rec.get("artwork") or rec.get("poster_path") or "").strip()
+    vid = (rec.get("youtube_id") or "").strip()
+    key = hashlib.md5(f"{art}|{vid}".encode("utf-8")).hexdigest()
+    return os.path.join(TMP_COVERS, f"{key}.jpg")
+
+
 def download_cover(idx):
-    out_file = os.path.join(TMP_COVERS, f"{idx}.jpg")
-    # Also check if public/media/single has it
-    single_path = os.path.join(PROJECT_DIR, "public", "media", "single", f"{idx}.jpg")
-    if os.path.exists(single_path) and os.path.getsize(single_path) > 1000:
-        return idx, True
-
-    if os.path.exists(out_file) and os.path.getsize(out_file) > 1000:
-        return idx, True
-
     if idx >= len(records):
         return idx, False
 
     rec = records[idx]
-    artwork_url = rec.get("artwork") or rec.get("poster_path")
-    if not artwork_url or not artwork_url.startswith("http"):
-        return idx, False
-
-    try:
-        req = urllib.request.Request(artwork_url, headers=HEADERS)
-        with urllib.request.urlopen(req, timeout=6) as resp:
-            data = resp.read()
-        im = Image.open(io.BytesIO(data)).convert("RGB")
-        im = im.resize((150, 150), Image.Resampling.BILINEAR)
-        im.save(out_file, "JPEG", quality=80)
+    out_file = get_cover_cache_path(rec)
+    if os.path.exists(out_file) and os.path.getsize(out_file) > 1000:
+        if idx < 1000:
+            single_path = os.path.join(PROJECT_DIR, "public", "media", "single", f"{idx}.jpg")
+            try:
+                im = Image.open(out_file).convert("RGB")
+                im.save(single_path, "JPEG", quality=85)
+            except Exception:
+                pass
         return idx, True
-    except Exception:
-        # Fallback colored tile
-        h = (idx * 37) % 360
-        r = int(40 + (idx * 59) % 180)
-        g = int(40 + (idx * 83) % 180)
-        b = int(40 + (idx * 107) % 180)
-        im = Image.new("RGB", (150, 150), (r, g, b))
-        im.save(out_file, "JPEG", quality=80)
-        return idx, False
 
-print("=== Downloading Missing Covers in Parallel ===")
+    urls_to_try = []
+    artwork_url = (rec.get("artwork") or rec.get("poster_path") or "").strip()
+    if artwork_url.startswith("http"):
+        urls_to_try.append(artwork_url)
+    vid = (rec.get("youtube_id") or "").strip()
+    if len(vid) == 11:
+        urls_to_try.append(f"https://img.youtube.com/vi/{vid}/hqdefault.jpg")
+
+    for url in urls_to_try:
+        for _attempt in range(2):
+            try:
+                req = urllib.request.Request(url, headers=HEADERS)
+                with urllib.request.urlopen(req, timeout=8) as resp:
+                    data = resp.read()
+                im = Image.open(io.BytesIO(data)).convert("RGB")
+                # Check if image is non-trivial (not solid black)
+                ext = im.getextrema()
+                if max(ch[1] for ch in ext) < 12:
+                    continue
+                im = im.resize((300, 300), Image.Resampling.BILINEAR)
+                im.save(out_file, "JPEG", quality=85)
+                if idx < 1000:
+                    single_path = os.path.join(PROJECT_DIR, "public", "media", "single", f"{idx}.jpg")
+                    im.save(single_path, "JPEG", quality=85)
+                return idx, True
+            except Exception:
+                time.sleep(0.2)
+
+    im = make_vinyl_fallback(idx, (300, 300))
+    im.save(out_file, "JPEG", quality=85)
+    if idx < 1000:
+        single_path = os.path.join(PROJECT_DIR, "public", "media", "single", f"{idx}.jpg")
+        im.save(single_path, "JPEG", quality=85)
+    return idx, False
+
+print("=== Downloading Missing Covers in Parallel (Content-Addressed) ===")
 to_download = []
 for i in range(len(records)):
+    c_path = get_cover_cache_path(records[i])
     s_path = os.path.join(PROJECT_DIR, "public", "media", "single", f"{i}.jpg")
-    t_path = os.path.join(TMP_COVERS, f"{i}.jpg")
-    if not (os.path.exists(s_path) and os.path.getsize(s_path) > 1000) and not (os.path.exists(t_path) and os.path.getsize(t_path) > 1000):
+    if not (os.path.exists(c_path) and os.path.getsize(c_path) > 1000) or (i < 1000 and not os.path.exists(s_path)):
         to_download.append(i)
 
-print(f"Need to download {len(to_download)} covers...")
+print(f"Need to fetch/sync {len(to_download)} covers...")
 t0 = time.time()
-with ThreadPoolExecutor(max_workers=36) as executor:
+with ThreadPoolExecutor(max_workers=40) as executor:
     results = list(executor.map(download_cover, to_download))
-print(f"Downloaded {len(to_download)} covers in {time.time() - t0:.2f}s.")
+print(f"Processed {len(to_download)} covers in {time.time() - t0:.2f}s.")
 
 # Texture atlas parameters
 ATLAS_W = 1980
@@ -117,25 +160,19 @@ for layer in range(NUM_LAYERS):
         ox = col * TILE_W
         oy = row * TILE_H
 
-        # Priority 1: single dir, Priority 2: tmp dir
-        s_path = os.path.join(PROJECT_DIR, "public", "media", "single", f"{track_idx}.jpg")
-        t_path = os.path.join(TMP_COVERS, f"{track_idx}.jpg")
-        img_path = s_path if os.path.exists(s_path) else t_path
+        if track_idx < len(records):
+            img_path = get_cover_cache_path(records[track_idx])
+            if os.path.exists(img_path):
+                try:
+                    tile_img = Image.open(img_path).convert("RGB")
+                    tile_resized = tile_img.resize((TILE_W, TILE_H), Image.Resampling.BILINEAR)
+                    atlas_img.paste(tile_resized, (ox, oy))
+                    continue
+                except Exception:
+                    pass
 
-        if os.path.exists(img_path):
-            try:
-                tile_img = Image.open(img_path).convert("RGB")
-                tile_resized = tile_img.resize((TILE_W, TILE_H), Image.Resampling.BILINEAR)
-                atlas_img.paste(tile_resized, (ox, oy))
-                continue
-            except Exception:
-                pass
-
-        # Stylized padding tile for remainder
-        r = (track_idx * 41) % 180 + 30
-        g = (track_idx * 67) % 180 + 30
-        b = (track_idx * 97) % 180 + 30
-        pad_tile = Image.new("RGB", (TILE_W, TILE_H), (r, g, b))
+        # Vibrant vinyl disc fallback for overflow remainder (10000..10151)
+        pad_tile = make_vinyl_fallback(track_idx, (TILE_W, TILE_H))
         atlas_img.paste(pad_tile, (ox, oy))
 
     # Save JPEG atlases for low, mid, high

@@ -1,4 +1,4 @@
-import { type PointerEventHandler, useState } from 'react'
+import { type PointerEventHandler, useEffect, useState } from 'react'
 import config from '../../../../config'
 import { cn } from '../../../../utils/tw'
 import type { Film } from '../../../../vf'
@@ -19,6 +19,11 @@ export const FilmPoster = ({
 }) => {
   const [useLocalFallback, setUseLocalFallback] = useState(false)
   const [hasError, setHasError] = useState(false)
+
+  useEffect(() => {
+    setUseLocalFallback(false)
+    setHasError(false)
+  }, [film.tmdbId, film.poster])
   const rawBase = import.meta.env.BASE_URL || '/'
   const normalizedBase = rawBase.endsWith('/') ? rawBase.slice(0, -1) : rawBase
 

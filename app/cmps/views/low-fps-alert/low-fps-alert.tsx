@@ -44,11 +44,7 @@ export const LowFpsAlert = () => {
     ? [VOROFORCE_PRESET.contours, VOROFORCE_PRESET.depth].includes(preset) ||
       (deviceClass === DEVICE_CLASS.mobile &&
         preset !== VOROFORCE_PRESET.mobile) ||
-      (cellLimit &&
-        cellLimit >
-          (deviceClass === DEVICE_CLASS.mobile
-            ? CELL_LIMIT.xxs
-            : CELL_LIMIT.xs))
+      (cellLimit && cellLimit > CELL_LIMIT.xs)
     : false
   const warnLimit = !canLowerQuality ? 1 : 2
 

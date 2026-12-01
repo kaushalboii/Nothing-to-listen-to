@@ -223,36 +223,10 @@ export const omniForce = () => {
           colLevelAdjacency,
           rowLevelAdjacency,
         ) => {
-          if (globalConfig.media?.compressedFormatsSupported === false) {
-            cell.targetMediaVersion = 0
-            return
-          }
-
-          if (handleMediaSpeedLimits && speedScale > mediaHighestSpeedLimit)
-            return
-
-          if (
-            maxTargetMediaVersion >= 3 &&
-            (!handleMediaSpeedLimits || speedScale < mediaV3SpeedLimit) &&
-            colLevelAdjacency <= mediaV3ColLevelAdjacencyThreshold &&
-            rowLevelAdjacency <= mediaV3RowLevelAdjacencyThreshold
-          ) {
-            cell.targetMediaVersion = 3
-          } else if (
-            (!handleMediaSpeedLimits || speedScale < mediaV2SpeedLimit) &&
-            colLevelAdjacency <= mediaV2ColLevelAdjacencyThreshold &&
-            rowLevelAdjacency <= mediaV2RowLevelAdjacencyThreshold
-          ) {
-            cell.targetMediaVersion = max(cell.targetMediaVersion, 2)
-          } else if (
-            (!handleMediaSpeedLimits || speedScale < mediaV1SpeedLimit) &&
-            colLevelAdjacency <= mediaV1ColLevelAdjacencyThreshold &&
-            rowLevelAdjacency <= mediaV1RowLevelAdjacencyThreshold
-          ) {
-            cell.targetMediaVersion = max(cell.targetMediaVersion, 1)
-          } else {
-            cell.targetMediaVersion = min(cell.targetMediaVersion, 1) // reduce res if out of range (free mipmapping)
-          }
+          // Single unified compressed atlas pool (v0) prevents duplicate mid/high texture downloads
+          // that otherwise stall layer 1..46 streaming on 10k-50k galaxies.
+          cell.targetMediaVersion = 0
+          return
         },
       } = {},
       push: {

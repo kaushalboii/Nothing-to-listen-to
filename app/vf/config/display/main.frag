@@ -922,11 +922,15 @@ void mediaColor(inout vec3 c, inout float a, in Plot plot) {
         #endif
     }
 
-    // Dynamic fallback: if the atlas texture layer is still streaming from the network
-    // or unpopulated (black/dark padding), seamlessly render a vibrant cosmic vinyl record.
-    // This guarantees that the galaxy NEVER displays empty dark holes!
+    // Dynamic fallback: if the target atlas layer (1..46) is still streaming from the network,
+    // immediately display a real album cover from preloaded Layer 0 so 50,000 cells NEVER render
+    // blank dark holes while background streaming finishes!
     if (dot(c, c) < 0.015) {
-        randomVinylColor(c, a, plot, uint(id));
+        vec2 fallbackCoord = tileOffset + mediaUv * tileSize;
+        c = texture(uMediaV0Texture, vec3(fallbackCoord, 0.0)).rgb;
+        if (dot(c, c) < 0.015) {
+            randomVinylColor(c, a, plot, uint(id));
+        }
         return;
     }
 

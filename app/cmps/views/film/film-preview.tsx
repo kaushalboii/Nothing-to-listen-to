@@ -288,6 +288,7 @@ export const FilmPreview = ({ poster = true }: { poster?: boolean }) => {
           >
             {poster && (
               <FilmPoster
+                key={film.tmdbId}
                 film={film}
                 className={cn(
                   'w-full max-w-[150px] shrink-0 basis-1/4 rounded-2xl lg:max-w-[300px] lg:basis-1/4',

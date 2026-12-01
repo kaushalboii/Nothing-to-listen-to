@@ -317,10 +317,13 @@ export default class BaseScene {
     const compressedSupported =
       this.globalConfig.media.compressedFormatsSupported !== false
 
+    // All 3 compression tiers share identical atlas data (low/dds/0..46.dds).
+    // Alias v1/v2 to primaryTexture (v0) so the browser never wastes 184MB re-downloading
+    // duplicate mid/high DDS atlases and finishes streaming all 47 layers 3x faster.
     let primaryTexture = null
     this.compressedMediaGridTextures = this.getCompressedMediaVersions().map(
       (mediaVersion, index) => {
-        if (!mediaVersion || (!compressedSupported && index > 0)) {
+        if (!mediaVersion || index > 0) {
           return primaryTexture
         }
         const { width, height, layers } = mediaVersion

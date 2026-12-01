@@ -20,26 +20,36 @@ export const handleControls = () => {
 
   const { controls } = voroforce
 
+  let filmRequestSeq = 0
+
   controls.listen('focused', (async ({ cell }: { cell: VoroforceCell }) => {
     if (store.getState().mode === VOROFORCE_MODE.select) return
     if (cell) {
+      const seq = ++filmRequestSeq
       if (typeof cell.id === 'number' && voroforce.loader) {
         const layerIdx = Math.floor((cell.id % 10000) / 216) % 47
         void voroforce.loader.loadMediaLayer(0, layerIdx)
       }
       const film = await getCellFilm(cell, filmBatches)
-      if (film) setFilm(film)
+      if (
+        seq === filmRequestSeq &&
+        store.getState().mode !== VOROFORCE_MODE.select &&
+        film
+      ) {
+        setFilm(film)
+      }
     }
   }) as unknown as EventListener)
 
   controls.listen('selected', (async ({ cell }: { cell: VoroforceCell }) => {
     if (cell) {
+      const seq = ++filmRequestSeq
       if (typeof cell.id === 'number' && voroforce.loader) {
         const layerIdx = Math.floor((cell.id % 10000) / 216) % 47
         void voroforce.loader.loadMediaLayer(0, layerIdx)
       }
       const film = await getCellFilm(cell, filmBatches)
-      if (film) setFilm(film)
+      if (seq === filmRequestSeq && film) setFilm(film)
       // controls.pinPointer()
     } else {
       // controls.unpinPointer()

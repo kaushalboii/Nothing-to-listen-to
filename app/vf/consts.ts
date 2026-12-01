@@ -69,8 +69,6 @@ export const PRESET_ITEMS: PresetItems = [
 ]
 
 export enum CELL_LIMIT {
-  min = 216,
-  xxs = 1000,
   xs = 5000,
   full = 10000,
   sm = 25000,
@@ -79,31 +77,23 @@ export enum CELL_LIMIT {
 
 export const CELL_LIMIT_ITEMS = [
   {
-    value: CELL_LIMIT.min,
-    label: '216',
-  },
-  {
-    value: CELL_LIMIT.xxs,
-    label: '1,000',
-    recommendedDeviceClass: DEVICE_CLASS.mobile,
-  },
-  {
     value: CELL_LIMIT.xs,
     label: '5,000',
-    recommendedDeviceClass: DEVICE_CLASS.mid,
   },
   {
     value: CELL_LIMIT.full,
     label: '10,000',
-    recommendedDeviceClass: DEVICE_CLASS.high,
+    recommendedDeviceClass: DEVICE_CLASS.low,
   },
   {
     value: CELL_LIMIT.sm,
     label: '25,000',
+    recommendedDeviceClass: DEVICE_CLASS.mid,
   },
   {
     value: CELL_LIMIT.md,
     label: '50,000',
+    recommendedDeviceClass: DEVICE_CLASS.high,
   },
 ]
 

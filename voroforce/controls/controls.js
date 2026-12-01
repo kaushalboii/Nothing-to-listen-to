@@ -131,6 +131,7 @@ export default class Controls extends BaseControls {
 
     this.getCellIndices(this.pointer, (index, indices) => {
       this.assignPointer({
+        index,
         indices,
       })
       this.focusCell(index)
@@ -454,16 +455,18 @@ export default class Controls extends BaseControls {
     this.logger?.debug('handleSelectRequest')
     let selectCellIndex
     const hasPreviousSelection = this.hasSelection()
+    const targetIndex = pointer?.index ?? this.cells.focusedIndex
     if (!hasPreviousSelection) {
-      if (
-        this.avgSpeedTotal < this.options.interactionMaxSpeed &&
-        pointer.index === this.cells.focusedIndex
-      ) {
-        selectCellIndex = this.cells.focusedIndex
+      if (this.avgSpeedTotal < this.options.interactionMaxSpeed) {
+        if (targetIndex !== undefined && targetIndex !== this.cells.focusedIndex) {
+          this.focusCell(targetIndex)
+        }
+        selectCellIndex = targetIndex ?? this.cells.focusedIndex
       }
     } else {
-      if (pointer.index !== this.cells.selectedIndex) {
-        selectCellIndex = pointer.index
+      if (targetIndex !== undefined && targetIndex !== this.cells.selectedIndex) {
+        this.focusCell(targetIndex)
+        selectCellIndex = targetIndex
       } else {
         this.deselect()
       }

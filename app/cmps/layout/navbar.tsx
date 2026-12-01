@@ -1,22 +1,30 @@
 import {
   Disc3,
+  Download,
   GithubIcon,
   Heart,
   Info,
   ListMusic,
   Radio,
+  RefreshCw,
   Search,
   Settings,
 } from 'lucide-react'
 
 import { useShallowState } from '@/store'
 import config from '../../config'
+import {
+  applyPwaUpdate,
+  promptPwaInstall,
+  usePwaStatus,
+} from '../../utils/pwa'
 import { cn } from '../../utils/tw'
 import { VOROFORCE_PRESET } from '../../vf'
 import { Button } from '../ui/button'
 import { ThemeToggle } from './theme'
 
 export const Navbar = () => {
+  const { canInstall, isStandalone, updateAvailable } = usePwaStatus()
   const {
     activeTrack,
     isPlaying,
@@ -352,6 +360,40 @@ export const Navbar = () => {
         >
           <GithubIcon />
         </a>
+        {updateAvailable && (
+          <Button
+            variant='ghost'
+            size='icon'
+            onClick={(e) => {
+              e.currentTarget.blur()
+              applyPwaUpdate()
+            }}
+            title='New update available — Reload app'
+            className={cn(
+              buttonClassnames,
+              'border border-emerald-500/40 bg-emerald-500/15 text-emerald-400',
+            )}
+          >
+            <RefreshCw />
+          </Button>
+        )}
+        {!isStandalone && canInstall && (
+          <Button
+            variant='ghost'
+            size='icon'
+            onClick={(e) => {
+              e.currentTarget.blur()
+              void promptPwaInstall()
+            }}
+            title='Install App'
+            className={cn(
+              buttonClassnames,
+              'border border-amber-500/40 bg-amber-500/10 text-amber-400',
+            )}
+          >
+            <Download />
+          </Button>
+        )}
       </div>
 
       {/* Live Vibe Floating Reaction Bubble */}

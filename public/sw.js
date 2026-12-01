@@ -1,7 +1,13 @@
-const CACHE_NAME = 'ntlt-catalog-v1'
+const CACHE_NAME = 'ntlt-app-v2'
 
 self.addEventListener('install', () => {
   self.skipWaiting()
+})
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') {
+    self.skipWaiting()
+  }
 })
 
 self.addEventListener('activate', (event) => {
@@ -33,11 +39,49 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return
 
   const scopePath = new URL(self.registration.scope).pathname
-  const isCatalogAsset =
-    url.pathname.startsWith(`${scopePath}json/`) ||
-    url.pathname.startsWith(`${scopePath}media/`)
+  if (!url.pathname.startsWith(scopePath)) return
 
-  if (!isCatalogAsset) return
+  const relPath = url.pathname.slice(scopePath.length)
+  const isNavigation =
+    request.mode === 'navigate' ||
+    relPath === '' ||
+    relPath === 'index.html' ||
+    relPath === '404.html'
+
+  if (isNavigation) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(async (cache) => {
+        try {
+          const response = await fetch(request)
+          if (response && response.status === 200 && response.type === 'basic') {
+            cache.put(request, response.clone()).catch(() => {})
+          }
+          return response
+        } catch {
+          const cached =
+            (await cache.match(request)) ||
+            (await cache.match(scopePath)) ||
+            (await cache.match(`${scopePath}index.html`))
+          if (cached) return cached
+          return new Response('Offline — please reconnect to load the app.', {
+            status: 503,
+            statusText: 'Offline',
+          })
+        }
+      }),
+    )
+    return
+  }
+
+  const isCacheableAsset =
+    relPath.startsWith('json/') ||
+    relPath.startsWith('media/') ||
+    relPath.startsWith('assets/') ||
+    relPath === 'manifest.webmanifest' ||
+    relPath.startsWith('favicon') ||
+    relPath === 'apple-touch-icon.png'
+
+  if (!isCacheableAsset) return
 
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {

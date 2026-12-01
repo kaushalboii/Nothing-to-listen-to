@@ -1,0 +1,39 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Nothing to Listen To",
+  "version": "1.1.0",
+  "identifier": "io.github.kaushalboii.nothingtolistento",
+  "build": {
+    "frontendDist": "./web-shell"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Nothing to Listen To",
+        "url": "https://kaushalboii.github.io/Nothing-to-listen-to/",
+        "width": 1280,
+        "height": 840,
+        "minWidth": 420,
+        "minHeight": 640,
+        "backgroundColor": "#09090b",
+        "resizable": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
+}

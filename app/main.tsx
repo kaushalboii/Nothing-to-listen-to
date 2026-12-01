@@ -4,6 +4,7 @@ import App from './app'
 import ErrorBoundary from './cmps/common/error-boundary'
 import config from './config'
 import { animateDocTitleSuffix } from './utils/anim'
+import { initPwaListeners, registerAppServiceWorker } from './utils/pwa'
 import { initTelemetry } from './utils/telemetry/init-telemetry'
 import { initVoroforce } from './vf'
 import { Voroforce } from './voroforce'
@@ -38,13 +39,8 @@ if (document.readyState === 'loading') {
   bootstrap()
 }
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener(
-    'load',
-    () => {
-      const swUrl = `${import.meta.env.BASE_URL}sw.js`
-      navigator.serviceWorker.register(swUrl).catch(() => {})
-    },
-    { once: true },
-  )
+initPwaListeners()
+
+if (import.meta.env.PROD) {
+  registerAppServiceWorker(`${import.meta.env.BASE_URL}sw.js`)
 }

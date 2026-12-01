@@ -1,7 +1,13 @@
 import { useShallowState } from '@/store'
+import { Download, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { THEME } from '../../../consts'
 import { reload } from '../../../utils/misc'
+import {
+  applyPwaUpdate,
+  promptPwaInstall,
+  usePwaStatus,
+} from '../../../utils/pwa'
 import { VOROFORCE_PRESET } from '../../../vf'
 import { CoreSettingsWidget } from '../../common/core-settings/core-settings-widget'
 import { Modal } from '../../common/modal'
@@ -38,6 +44,7 @@ export const Settings = () => {
   }))
 
   const { theme, setTheme } = useTheme()
+  const { canInstall, isStandalone, isIos, updateAvailable } = usePwaStatus()
 
   const [fullscreen, setFullscreen] = useState(false)
 
@@ -141,6 +148,48 @@ export const Settings = () => {
               <Label htmlFor='fullscreen'>Fullscreen</Label>
             </div>
           </div>
+
+          {(canInstall || updateAvailable || isStandalone || isIos) && (
+            <div className='flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/20 p-3'>
+              <div className='flex flex-col gap-0.5'>
+                <span className='font-semibold text-foreground text-xs'>
+                  {isStandalone ? 'Installed App Mode' : 'Install as App'}
+                </span>
+                <span className='text-[11px] text-muted-foreground'>
+                  {isStandalone
+                    ? 'Updates sync automatically with every release & daily catalog refresh.'
+                    : canInstall
+                      ? 'Add Nothing to Listen To to your home screen or desktop.'
+                      : isIos
+                        ? 'In Safari, tap Share then "Add to Home Screen".'
+                        : 'Works offline with cached audio and auto-updates.'}
+                </span>
+              </div>
+              <div className='flex items-center gap-2'>
+                {updateAvailable && (
+                  <Button
+                    size='sm'
+                    variant='outline'
+                    onClick={applyPwaUpdate}
+                    className='cursor-pointer gap-1.5 border-emerald-500/40 text-emerald-500 text-xs hover:bg-emerald-500/10'
+                  >
+                    <RefreshCw className='size-3.5' />
+                    Update Ready
+                  </Button>
+                )}
+                {!isStandalone && canInstall && (
+                  <Button
+                    size='sm'
+                    onClick={() => void promptPwaInstall()}
+                    className='cursor-pointer gap-1.5 text-xs'
+                  >
+                    <Download className='size-3.5' />
+                    Install App
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </ScrollArea>
     </Modal>

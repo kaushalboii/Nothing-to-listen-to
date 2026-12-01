@@ -1,6 +1,6 @@
 use tauri::{
     menu::{Menu, MenuItem},
-    tray::{MouseButton, TrayIconBuilder, TrayIconEvent},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Manager,
 };
 
@@ -58,6 +58,7 @@ pub fn run() {
                     .on_tray_icon_event(|tray, event| {
                         if let TrayIconEvent::Click {
                             button: MouseButton::Left,
+                            button_state: MouseButtonState::Up,
                             ..
                         } = event
                         {
@@ -80,7 +81,7 @@ pub fn run() {
                 let _ = app.handle().plugin(
                     tauri_plugin_global_shortcut::Builder::new()
                         .with_handler(|app, shortcut, event| {
-                            if event.state == ShortcutState::Pressed {
+                            if event.state() == ShortcutState::Pressed {
                                 if shortcut.matches(None::<Modifiers>, Code::MediaPlayPause) {
                                     dispatch_media_key(app, "playpause");
                                 } else if shortcut.matches(None::<Modifiers>, Code::MediaTrackNext) {

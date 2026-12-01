@@ -32,6 +32,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -60,15 +62,17 @@ jobs:
             patchelf \
             xdg-utils
 
-      - name: Install Node dependencies
-        run: npm ci
+      - name: Install Node dependencies & Tauri CLI
+        run: |
+          npm ci
+          npm install -g @tauri-apps/cli@2
 
       - name: Build & Upload Desktop Release
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tauriScript: 'npx --yes @tauri-apps/cli@2'
+          tauriScript: 'tauri'
           tagName: 'desktop-v__VERSION__'
           releaseName: 'Nothing to Listen To Desktop v__VERSION__'
           releaseBody: |

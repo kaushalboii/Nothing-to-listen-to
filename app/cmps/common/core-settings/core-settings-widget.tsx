@@ -120,8 +120,7 @@ export function CoreSettingsWidget({
             value={preset}
             onValueChange={(value: VOROFORCE_PRESET) => {
               setPreset(value)
-              setStorePreset(value)
-              setIsDirty(true)
+              setIsDirty(value !== storePreset || cellLimit !== storeCellLimit)
             }}
             deviceClass={deviceClass}
           />
@@ -130,8 +129,7 @@ export function CoreSettingsWidget({
             value={cellLimit}
             onValueChange={(value: CELL_LIMIT) => {
               setCellLimit(value)
-              setStoreCellLimit(value)
-              setIsDirty(true)
+              setIsDirty(preset !== storePreset || value !== storeCellLimit)
             }}
             deviceClass={deviceClass}
           />
@@ -165,7 +163,7 @@ export function CoreSettingsWidget({
                 ? CELL_LIMIT.xs
                 : isDefined(cellLimit)
                   ? cellLimit
-                  : CELL_LIMIT.full,
+                  : CELL_LIMIT.xs,
             )
             setPlayedIntro(true)
             onSubmit?.()
@@ -174,11 +172,11 @@ export function CoreSettingsWidget({
           disabled={!isMobile && (!isDefined(preset) || !isDefined(cellLimit))}
           {...submitProps}
           className={cn(
-            'w-full cursor-pointer text-base font-semibold',
+            'w-full cursor-pointer text-lg',
             submitProps?.className,
           )}
         >
-          {submitLabel || 'Apply & Reload Galaxy'}
+          {submitLabel || 'Apply'}
         </Button>
       </FadeTransition>
     </AnimateDimensionsChange>

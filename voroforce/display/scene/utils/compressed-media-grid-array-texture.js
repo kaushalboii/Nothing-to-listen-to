@@ -130,6 +130,7 @@ export class CompressedMediaGridArrayTexture extends Texture {
   }
 
   pendingLayerUpdates = []
+  uploadedLayerMask = [0, 0]
 
   update(textureUnit = 0) {
     // Make sure that texture is bound to its texture unit
@@ -208,6 +209,11 @@ export class CompressedMediaGridArrayTexture extends Texture {
     }
 
     this.pendingLayerUpdates.forEach(({ index, bytes }) => {
+      if (index >= 0 && index < 30) {
+        this.uploadedLayerMask[0] |= 1 << index
+      } else if (index >= 30 && index < 60) {
+        this.uploadedLayerMask[1] |= 1 << (index - 30)
+      }
       if (this.compressedTexExt && this.internalFormat !== this.gl.RGBA8) {
         this.gl.compressedTexSubImage3D(
           this.gl.TEXTURE_2D_ARRAY,

@@ -116,6 +116,21 @@ export function hashCellId(cellId: number): number {
   return h >>> 0
 }
 
+/**
+ * Mirrors the exact GLSL mapping in `main.frag` (`mediaColor`):
+ * cells 0..(totalSlots-1) map 1:1, while outer cells in 25k/50k galaxies
+ * hash deterministically into [0, totalSlots) so sphere artwork and
+ * hovered/clicked songs always match 1:1 with zero jumbled previews.
+ */
+export function resolveCatalogIndex(
+  rawId: number,
+  totalSlots = 10000,
+): number {
+  if (rawId < 0 || totalSlots <= 0) return 0
+  if (rawId < totalSlots) return rawId
+  return hashCellId(rawId) % totalSlots
+}
+
 function hslToHex(h: number, s: number, l: number): string {
   l /= 100
   const a = (s * Math.min(l, 1 - l)) / 100
@@ -401,13 +416,16 @@ export const getCellFilm = async (
     }
   }
 
-  // 1. Return verified catalog song if cell falls within catalog batch (e.g. 0 to 9,999)
+  // 1. Resolve deterministically into the verified 10,000-song catalog matching main.frag 1:1
   const batchLen = filmBatch && filmBatch.length > 0 ? filmBatch.length : 0
-  if (rawId >= 0 && rawId < batchLen && filmBatch?.[rawId]) {
-    return new Film(filmBatch[rawId])
+  if (batchLen > 0) {
+    const mappedId = resolveCatalogIndex(rawId, Math.min(10000, batchLen))
+    if (filmBatch?.[mappedId]) {
+      return new Film(filmBatch[mappedId])
+    }
   }
 
-  // 2. Beyond static batch (e.g. 10,000 to 50,000+): stream a real song live on demand
+  // 2. Live streaming fallback if catalog batch is unavailable
   const liveRecord = await resolveLiveCellRecord(
     rawId,
     filmBatch as LiveStreamRecord[] | undefined,

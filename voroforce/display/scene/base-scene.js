@@ -400,6 +400,16 @@ export default class BaseScene {
         tex.update?.(i)
       }
     })
+    const primaryMask = this.compressedMediaGridTextures?.[0]?.uploadedLayerMask
+    if (primaryMask && this.baseUniforms?.iLoadedLayersMask) {
+      const curMask = this.baseUniforms.iLoadedLayersMask.value
+      if (curMask[0] !== primaryMask[0] || curMask[1] !== primaryMask[1]) {
+        this.baseUniforms.iLoadedLayersMask.value = [
+          primaryMask[0],
+          primaryMask[1],
+        ]
+      }
+    }
     this.virtualMediaGridTextures?.forEach((tex, i) => {
       if (tex && (tex.needsUpdate || tex.pendingLayerUpdates?.length > 0)) {
         tex.update?.(i + 3)
@@ -439,6 +449,11 @@ export default class BaseScene {
       },
       uMediaV3Texture: {
         value: this.compressedMediaGridTextures[0] ?? fallbackTexture,
+      },
+      iLoadedLayersMask: {
+        value: this.compressedMediaGridTextures[0]?.uploadedLayerMask
+          ? [...this.compressedMediaGridTextures[0].uploadedLayerMask]
+          : [0, 0],
       },
       iStdMediaVersionNumCols: {
         value: !compressedSupported

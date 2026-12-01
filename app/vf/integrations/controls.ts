@@ -2,7 +2,7 @@ import { mergeConfigs } from '√'
 import { store } from '../../store'
 import { VOROFORCE_MODE } from '../consts'
 import type { VoroforceCell, VoroforceInstance } from '../types'
-import { getCellFilm } from '../utils'
+import { getCellFilm, resolveCatalogIndex } from '../utils'
 
 export const handleControls = () => {
   const {
@@ -27,7 +27,8 @@ export const handleControls = () => {
     if (cell) {
       const seq = ++filmRequestSeq
       if (typeof cell.id === 'number' && voroforce.loader) {
-        const layerIdx = Math.floor((cell.id % 10000) / 216) % 47
+        const mappedId = resolveCatalogIndex(cell.id, 10000)
+        const layerIdx = Math.floor(mappedId / 216) % 47
         void voroforce.loader.loadMediaLayer(0, layerIdx)
       }
       const film = await getCellFilm(cell, filmBatches)
@@ -45,7 +46,8 @@ export const handleControls = () => {
     if (cell) {
       const seq = ++filmRequestSeq
       if (typeof cell.id === 'number' && voroforce.loader) {
-        const layerIdx = Math.floor((cell.id % 10000) / 216) % 47
+        const mappedId = resolveCatalogIndex(cell.id, 10000)
+        const layerIdx = Math.floor(mappedId / 216) % 47
         void voroforce.loader.loadMediaLayer(0, layerIdx)
       }
       const film = await getCellFilm(cell, filmBatches)

@@ -114,7 +114,7 @@ export const handleMode = () => {
 
   const { loader, ticker } = voroforce
 
-  // Fast safety net: Guarantee the loading veil lifts even on slow or constrained mobile devices
+  // Safety net: Lift loading veil once Layer 0 is preloaded (or max 3.5s on slow networks)
   const safetyTimeout = setTimeout(() => {
     revealVoroforceContainer()
     const { playedIntro, setPlayedIntro, voroforce: vf } = store.getState()
@@ -130,7 +130,7 @@ export const handleMode = () => {
       setPlayedIntro(true)
       handleModeChange(VOROFORCE_MODE.preview)
     }
-  }, 500)
+  }, 3500)
 
   if (initialMode === VOROFORCE_MODE.intro) {
     if (config.media.enabled && loader.loadingMediaLayers !== 0) {

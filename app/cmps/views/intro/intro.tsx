@@ -213,7 +213,7 @@ function useIntroVisible() {
 
   const [, forceUpdate] = useReducer((x) => x + 1, 0)
 
-  // Fail-safe: Ensure screen is revealed within 500ms max under all conditions
+  // Fail-safe: Ensure screen reveals after Layer 0 preload or at most 3.5s on slow networks
   useEffect(() => {
     const safetyTimer = setTimeout(
       () => {
@@ -223,7 +223,7 @@ function useIntroVisible() {
         }
         forceUpdate()
       },
-      isMobileDevice() ? 250 : 500,
+      isMobileDevice() ? 2500 : 3500,
     )
     return () => clearTimeout(safetyTimer)
   }, [])

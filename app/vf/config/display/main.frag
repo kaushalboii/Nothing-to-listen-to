@@ -113,6 +113,7 @@ uniform ivec3 iStdMediaVersionNumLayers;
 uniform int iVirtMediaVersionNumCols;
 uniform int iVirtMediaVersionNumRows;
 uniform int iVirtMediaVersionNumLayers;
+uniform ivec2 iLoadedLayersMask;
 
 uniform vec3 iResolution;
 uniform int iNumCells;
@@ -878,6 +879,14 @@ void mediaColor(inout vec3 c, inout float a, in Plot plot) {
     }
 
     int layer = id / mediaCapacity % numLayers;
+    bool isLayerLoaded = (layer >= 0 && layer < 30)
+        ? ((iLoadedLayersMask.x & (1 << layer)) != 0)
+        : (layer >= 30 && layer < 60 && (iLoadedLayersMask.y & (1 << (layer - 30))) != 0);
+    if (!isLayerLoaded) {
+        randomVinylColor(c, a, plot, uint(id));
+        return;
+    }
+
     int tileIndex = id % mediaCapacity;
     float tileRow = float(tileIndex / mediaCols);
     float tileCol = float(tileIndex % mediaCols);
@@ -920,18 +929,6 @@ void mediaColor(inout vec3 c, inout float a, in Plot plot) {
         #else
             c = texture(uMediaV3Texture, vec3(mediaTexcoord, float(layer))).rgb;
         #endif
-    }
-
-    // Dynamic fallback: if the target atlas layer (1..46) is still streaming from the network,
-    // immediately display a real album cover from preloaded Layer 0 so 50,000 cells NEVER render
-    // blank dark holes while background streaming finishes!
-    if (dot(c, c) < 0.015) {
-        vec2 fallbackCoord = tileOffset + mediaUv * tileSize;
-        c = texture(uMediaV0Texture, vec3(fallbackCoord, 0.0)).rgb;
-        if (dot(c, c) < 0.015) {
-            randomVinylColor(c, a, plot, uint(id));
-        }
-        return;
     }
 
 }

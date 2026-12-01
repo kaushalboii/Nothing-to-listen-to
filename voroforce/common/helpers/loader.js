@@ -21,23 +21,12 @@ export class Loader extends CustomEventTarget {
 
   preloadAllMediaLayersVersion0(onLoad) {
     const count = this.config.versions[0].layers
-    let loaded = 0
     let dispatched = false
-    const onFirstLayer = () => {
-      loaded++
-      if (!dispatched) {
-        dispatched = true
-        this.dispatchEvent(new LoaderEvent('preloaded'))
-        onLoad?.()
-      }
-    }
 
-    // Immediately load layer 0 so the galaxy reveals with zero delay
-    void this.loadMediaLayer(0, 0, onFirstLayer)
-
-    // Stream subsequent layers progressively with concurrency control
+    // Stream subsequent layers progressively AFTER Layer 0 finishes so Layer 0
+    // gets 100% of initial bandwidth and displays crisp covers on first reveal.
     let currentLayer = 1
-    const MAX_CONCURRENT = 6
+    const MAX_CONCURRENT = 4
     let activeLoads = 0
 
     const loadNext = () => {
@@ -50,7 +39,18 @@ export class Loader extends CustomEventTarget {
         })
       }
     }
-    loadNext()
+
+    const onFirstLayer = () => {
+      if (!dispatched) {
+        dispatched = true
+        this.dispatchEvent(new LoaderEvent('preloaded'))
+        onLoad?.()
+      }
+      loadNext()
+    }
+
+    // Load Layer 0 exclusively first so 0.dds / 0.jpg lands before layers 1..46 compete
+    void this.loadMediaLayer(0, 0, onFirstLayer)
   }
 
   preloadFirstMediaLayerAllGridVersions(onLoad) {

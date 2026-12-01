@@ -201,9 +201,26 @@ export class JamSessionService {
       }
     }
 
+    const handlePageHide = () => {
+      if (
+        this.socket &&
+        this.roomCode &&
+        this.role === 'guest' &&
+        !this.userExplicitlyLeft
+      ) {
+        this.send({
+          type: 'LEAVE',
+          senderId: this.clientId,
+          sentAt: Date.now(),
+        })
+      }
+    }
+
     document.addEventListener('visibilitychange', handleResume)
     window.addEventListener('focus', handleResume)
     window.addEventListener('online', handleResume)
+    window.addEventListener('pageshow', handleResume)
+    window.addEventListener('pagehide', handlePageHide)
   }
 
   public setCallbacks(callbacks: JamCallbacks) {

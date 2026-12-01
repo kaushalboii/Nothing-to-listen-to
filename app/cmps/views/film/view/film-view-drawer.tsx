@@ -24,7 +24,6 @@ export const FilmViewDrawer = () => {
   const isSmallScreen = useMediaQuery(down('md'))
   const isLandscape = useMediaQuery(orientation('landscape'))
   const [direction, setDirection] = useState(getDefaultDirection(isLandscape))
-  const [mountContent, setMountContent] = useState(true)
   const [freezeFilm, setFreezeFilm] = useState(false)
   const filmRef = useRef<Film>(undefined)
   const voroforceCellRef = useRef<VoroforceCell>(undefined)
@@ -56,18 +55,6 @@ export const FilmViewDrawer = () => {
       voroforce?.cells?.focused
     return [activeFilm, voroforceCellRef.current]
   }, [activeFilm, freezeFilm, voroforce])
-
-  useEffect(() => {
-    if (mountContent) return
-    const mount = () => setMountContent(true)
-    if (isSelectMode) {
-      mount()
-    } else if (voroforce) {
-      setTimeout(() => {
-        mount()
-      }, 5000)
-    }
-  }, [voroforce, isSelectMode, mountContent])
 
   const onClose = useCallback(() => {
     setFreezeFilm(false)
@@ -135,22 +122,22 @@ export const FilmViewDrawer = () => {
         className: 'relative z-40',
       }}
       footer={
-        mountContent ? (
-          <FilmViewFooter
-            film={film}
-            voroforceCell={voroforceCell}
-            handleClose={handleClose}
-            direction={direction}
-          />
-        ) : null
+        <FilmViewFooter
+          film={film}
+          voroforceCell={voroforceCell}
+          handleClose={handleClose}
+          direction={direction}
+        />
       }
       handleProps={{
         className:
           'max-md:bg-background max-md:-translate-y-[150%] max-md:h-1.5 lg:bg-transparent lg:backdrop-blur-lg',
       }}
-      additional={mountContent ? <AddCustomLinkModal /> : null}
+      additional={<AddCustomLinkModal />}
     >
-      <Suspense>{mountContent && <FilmView film={film} />}</Suspense>
+      <Suspense>
+        <FilmView film={film} />
+      </Suspense>
     </Modal>
   )
 }

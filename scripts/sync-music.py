@@ -904,6 +904,16 @@ def main():
             rec.pop("artwork", None)
         if rec.get("backdrop_path") == rec.get("poster_path"):
             rec.pop("backdrop_path", None)
+        tg = rec.get("tagline") or ""
+        if tg.startswith("🔥 Daily Verified Release") or tg == "An interactive cosmic vinyl experience.":
+            rec.pop("tagline", None)
+        ov = rec.get("overview") or ""
+        if (
+            ov.startswith("Official multi-platform stream for ")
+            or ov.startswith("Official stream for ")
+            or ov.startswith("Streamed live ")
+        ):
+            rec.pop("overview", None)
         interleaved_records.append(rec)
 
     final_records = interleaved_records

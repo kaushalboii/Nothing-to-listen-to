@@ -1,29 +1,53 @@
+import { lazy, Suspense } from 'react'
 import { MusicPlayer } from '../common/music-player/music-player'
-import { About } from './about'
-import { Favorites } from './favorites'
 import { FilmPreview, FilmViewDrawer } from './film'
-import { HotkeysView } from './hotkeys'
-import { JamModal } from './jam'
-import { LowFpsAlert } from './low-fps-alert'
-import { Playlists } from './playlists'
-import { ReportSongModal } from './report/report-song-modal'
-import { MusicSearchModal } from './search/music-search-modal'
-import { Settings } from './settings'
+
+const About = lazy(() => import('./about').then((m) => ({ default: m.About })))
+const Favorites = lazy(() =>
+  import('./favorites').then((m) => ({ default: m.Favorites })),
+)
+const HotkeysView = lazy(() =>
+  import('./hotkeys').then((m) => ({ default: m.HotkeysView })),
+)
+const JamModal = lazy(() =>
+  import('./jam').then((m) => ({ default: m.JamModal })),
+)
+const LowFpsAlert = lazy(() =>
+  import('./low-fps-alert').then((m) => ({ default: m.LowFpsAlert })),
+)
+const Playlists = lazy(() =>
+  import('./playlists').then((m) => ({ default: m.Playlists })),
+)
+const ReportSongModal = lazy(() =>
+  import('./report/report-song-modal').then((m) => ({
+    default: m.ReportSongModal,
+  })),
+)
+const MusicSearchModal = lazy(() =>
+  import('./search/music-search-modal').then((m) => ({
+    default: m.MusicSearchModal,
+  })),
+)
+const Settings = lazy(() =>
+  import('./settings').then((m) => ({ default: m.Settings })),
+)
 
 const PrimaryViews = () => (
   <>
-    <Settings />
-    <About />
-    <Favorites />
-    <Playlists />
     <FilmPreview poster={true} />
     <FilmViewDrawer />
-    <LowFpsAlert />
-    <HotkeysView />
     <MusicPlayer />
-    <MusicSearchModal />
-    <ReportSongModal />
-    <JamModal />
+    <Suspense fallback={null}>
+      <Settings />
+      <About />
+      <Favorites />
+      <Playlists />
+      <LowFpsAlert />
+      <HotkeysView />
+      <MusicSearchModal />
+      <ReportSongModal />
+      <JamModal />
+    </Suspense>
   </>
 )
 

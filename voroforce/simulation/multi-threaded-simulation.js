@@ -130,4 +130,17 @@ export default class MultiThreadedSimulation extends BaseSimulation {
       data: this.globalConfig.simulation?.steps?.force?.parameters ?? {},
     })
   }
+
+  dispose() {
+    if (Array.isArray(this.workers)) {
+      this.workers.forEach((worker) => {
+        try {
+          worker.terminate()
+        } catch {}
+      })
+      this.workers = []
+    }
+    this.neighborsWorker = null
+    this.forceWorker = null
+  }
 }

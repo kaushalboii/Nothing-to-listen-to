@@ -59,19 +59,6 @@ jobs:
         run: |
           python3 scripts/sync-music.py
 
-      - name: Generate KTX (ETC2) texture atlases for mobile
-        run: |
-          for dir in low mid high; do
-            src="public/media/$dir/jpg/0.jpg"
-            out="public/media/$dir/ktx/0.ktx"
-            mkdir -p "public/media/$dir/ktx"
-            if [ -f "$src" ]; then
-              npx texture-compressor -t etc -c ETC2_RGB -i "$src" -o "$out" -y && echo "Generated $out" || echo "WARN: texture-compressor failed for $dir, skipping"
-            else
-              echo "WARN: $src not found, skipping KTX for $dir"
-            fi
-          done
-
       - name: Commit and push automated updates to main
         run: |
           git config --global user.name "kaushalboii"
@@ -144,7 +131,7 @@ jobs:
           body: |
             ## 🎵 Nothing to Listen to - Daily Live Stream Edition
             Automatically synced with newly verified releases from YouTube, Spotify, and Apple Music.
-            - **Track Count**: 216 Songs (18x12 Voronoi Galaxy)
+            - **Track Count**: 10,000 Curated Songs (47 Multi-Layer Atlases)
             - **100% Ad-Free Streaming Engine**: Pure music streaming with zero ad interruptions
             - **Verified Streaming Metadata**: Multi-platform integration with Spotify, Apple Music, and YouTube Music
             - **Live Web App**: [kaushalboii.github.io/Nothing-to-listen-to](https://kaushalboii.github.io/Nothing-to-listen-to/)

@@ -13,7 +13,6 @@ export const handleControls = () => {
       main: mainUniforms,
       transitioning: transitioningUniforms,
     },
-    mode,
   } = store.getState()
 
   if (!voroforce?.controls) return
@@ -64,8 +63,10 @@ export const handleControls = () => {
     const uniformKey = 'fUnweightedEffectMod'
     const uniform = mainUniforms.get(uniformKey)
     if (!uniform) return
+    const currentMode = store.getState().mode
     const value =
-      [VOROFORCE_MODE.preview, VOROFORCE_MODE.select].includes(mode) && frozen
+      [VOROFORCE_MODE.preview, VOROFORCE_MODE.select].includes(currentMode) &&
+      frozen
         ? 1
         : 0
     if (transitioningUniforms && uniform.transition) {

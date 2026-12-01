@@ -321,14 +321,18 @@ export const MusicPlayer = () => {
 
     if (activeTrack.audioUrl) {
       const directUrl = activeTrack.audioUrl
-      setAudioUrl(directUrl)
-      setStreamMode('audio')
+      setStreamMode('resolving')
+      setAudioUrl(null)
       void audioCache.getCachedAudioBlobUrl(directUrl).then((cachedBlob) => {
         if (controller.signal.aborted) return
         if (cachedBlob) {
           setAudioUrl(cachedBlob)
           setIsOfflineCached(true)
+          setStreamMode('audio')
         } else {
+          setAudioUrl(directUrl)
+          setIsOfflineCached(false)
+          setStreamMode('audio')
           void audioCache
             .cacheAudio(directUrl, activeTrack.title)
             .then((saved) => {
@@ -556,10 +560,15 @@ export const MusicPlayer = () => {
   useEffect(() => {
     if (streamMode !== 'youtube') return
 
+    let cancelled = false
+    let ytPlayer: { destroy?: () => void } | null = null
+
     const initPlayer = () => {
+      if (cancelled) return
       if ((window as any).YT?.Player && iframeRef.current) {
         try {
-          new (window as any).YT.Player(iframeRef.current, {
+          ytPlayer?.destroy?.()
+          ytPlayer = new (window as any).YT.Player(iframeRef.current, {
             events: {
               onStateChange: (event: any) => {
                 if (event?.data === 0) {
@@ -595,8 +604,16 @@ export const MusicPlayer = () => {
       const prevOnReady = (window as any).onYouTubeIframeAPIReady
       ;(window as any).onYouTubeIframeAPIReady = () => {
         if (typeof prevOnReady === 'function') prevOnReady()
-        initPlayer()
+        if (!cancelled) initPlayer()
       }
+    }
+
+    return () => {
+      cancelled = true
+      try {
+        ytPlayer?.destroy?.()
+      } catch (_) {}
+      ytPlayer = null
     }
   }, [streamMode, videoId, playlistIndex, nextTrack, playlist.length])
 
@@ -690,7 +707,9 @@ export const MusicPlayer = () => {
     if (!retriedAudioError && activeTrack) {
       setRetriedAudioError(true)
       setStreamMode('resolving')
-      void resolveAdFreeAudioStream(activeTrack).then((freshUrl) => {
+      void resolveAdFreeAudioStream(activeTrack, undefined, {
+        bypassCache: true,
+      }).then((freshUrl) => {
         if (freshUrl && freshUrl !== audioUrl) {
           setAudioUrl(freshUrl)
           setStreamMode('audio')
@@ -824,10 +843,16 @@ export const MusicPlayer = () => {
                   type='button'
                   onClick={toggleJamModalOpen}
                   className='mr-1 flex cursor-pointer items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 font-bold text-[10px] text-emerald-500 transition-colors hover:bg-emerald-500/25'
-                  title={`In Jam Session (${jamRoomCode}) • ${jamParticipantCount} connected${jamLatency ? ` • ${jamLatency}ms` : ''}`}
+                  title={`In Jam Session (${jamRoomCode}) as ${jamRole === 'host' ? 'Host' : allowGuestControl ? 'Collaborator' : 'Listener'} • ${jamParticipantCount} connected${jamLatency ? ` • ${jamLatency}ms` : ''}`}
                 >
                   <Radio className='size-3 animate-pulse text-emerald-400' />
-                  <span className='hidden sm:inline'>Synced</span>
+                  <span className='hidden sm:inline'>
+                    {jamRole === 'host'
+                      ? 'Host'
+                      : allowGuestControl
+                        ? 'Collab'
+                        : 'Synced'}
+                  </span>
                   <span>{jamParticipantCount > 0 ? `${jamParticipantCount}` : '2+'}</span>
                 </button>
               )}

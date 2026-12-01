@@ -17,7 +17,7 @@ import {
   Zap,
 } from 'lucide-react'
 import type React from 'react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { JamSessionService, jamService } from '../../../services/jam-session'
 import { cn } from '../../../utils/tw'
 import { Button } from '../../ui/button'
@@ -72,12 +72,37 @@ export const JamModal = () => {
   const [copiedLink, setCopiedLink] = useState(false)
   const [copiedCode, setCopiedCode] = useState(false)
   const [sentEmoji, setSentEmoji] = useState<string | null>(null)
+  const autoJoinedCodeRef = useRef<string | null>(null)
+
+  const handleLeaveSession = useCallback(() => {
+    leaveJamRoom()
+    autoJoinedCodeRef.current = null
+    if (
+      typeof window !== 'undefined' &&
+      window.location.hash.includes('jam=')
+    ) {
+      window.history.replaceState(
+        null,
+        '',
+        window.location.pathname + window.location.search,
+      )
+    }
+  }, [leaveJamRoom])
 
   const handleSendEmoji = (emoji: string) => {
     sendJamReaction(emoji)
     setSentEmoji(emoji)
     setTimeout(() => setSentEmoji(null), 1200)
   }
+
+  // Keep current active room code in URL hash so reopening the same link rejoins cleanly without creating duplicates
+  useEffect(() => {
+    if (typeof window === 'undefined' || !jamRoomCode) return
+    const desiredHash = `#jam=${encodeURIComponent(jamRoomCode)}`
+    if (window.location.hash !== desiredHash) {
+      window.history.replaceState(null, '', desiredHash)
+    }
+  }, [jamRoomCode])
 
   // Session restoration on initial app mount (runs once)
   useEffect(() => {
@@ -87,7 +112,7 @@ export const JamModal = () => {
     }
   }, [setJamModalOpen])
 
-  // URL Hash / Search param auto-detection (e.g. #jam=NTLT-8K92 or ?jam=NTLT-8K92)
+  // URL Hash / Search param auto-detection & automatic rejoin using the same room link
   useEffect(() => {
     const handleUrlJam = () => {
       const hash = window.location.hash
@@ -95,23 +120,41 @@ export const JamModal = () => {
       let codeParam: string | null = null
 
       if (hash.includes('jam=')) {
-        codeParam = hash.split('jam=')[1]?.split('&')[0]
+        codeParam = decodeURIComponent(hash.split('jam=')[1]?.split('&')[0] || '')
       } else if (params.get('jam')) {
         codeParam = params.get('jam')
       }
 
-      if (codeParam && !isJamConnected && !isJamConnecting) {
-        const cleaned = JamSessionService.cleanRoomCode(codeParam)
-        setInputCode(cleaned)
-        setActiveTab('join')
-        setJamModalOpen(true)
+      if (!codeParam) return
+      const cleaned = JamSessionService.cleanRoomCode(codeParam)
+      if (!cleaned || cleaned === 'NTLT-') return
+
+      if (
+        jamRoomCode === cleaned ||
+        isJamConnected ||
+        isJamConnecting ||
+        autoJoinedCodeRef.current === cleaned
+      ) {
+        return
       }
+
+      autoJoinedCodeRef.current = cleaned
+      setInputCode(cleaned)
+      setActiveTab('join')
+      setJamModalOpen(true)
+      void joinJamRoom(cleaned).catch(() => {})
     }
 
     handleUrlJam()
     window.addEventListener('hashchange', handleUrlJam)
     return () => window.removeEventListener('hashchange', handleUrlJam)
-  }, [isJamConnected, isJamConnecting, setJamModalOpen])
+  }, [
+    jamRoomCode,
+    isJamConnected,
+    isJamConnecting,
+    joinJamRoom,
+    setJamModalOpen,
+  ])
 
   if (!jamModalOpen) return null
 
@@ -269,8 +312,22 @@ export const JamModal = () => {
               </div>
 
               <div className='flex items-center justify-between border-emerald-500/20 border-t pt-2 text-xs'>
-                <span className='text-muted-foreground'>Room Code:</span>
+                <span className='text-muted-foreground'>Room &amp; Role:</span>
                 <div className='flex items-center gap-2 font-bold font-mono text-foreground'>
+                  <span
+                    className={cn(
+                      'rounded-full px-2 py-0.5 font-sans text-[10px] font-bold',
+                      jamRole === 'host'
+                        ? 'border border-amber-500/30 bg-amber-500/15 text-amber-400'
+                        : 'border border-emerald-500/30 bg-emerald-500/15 text-emerald-400',
+                    )}
+                  >
+                    {jamRole === 'host'
+                      ? 'Host'
+                      : allowGuestControl
+                        ? 'Collaborator'
+                        : 'Listener'}
+                  </span>
                   <span>{jamRoomCode}</span>
                   <button
                     type='button'
@@ -285,6 +342,31 @@ export const JamModal = () => {
                     )}
                   </button>
                 </div>
+              </div>
+              <div className='grid grid-cols-2 gap-2 pt-1'>
+                <Button
+                  variant='outline'
+                  size='sm'
+                  onClick={handleCopyLink}
+                  className='flex h-8 cursor-pointer items-center justify-center gap-1.5 text-xs'
+                >
+                  {copiedLink ? (
+                    <>
+                      <Check className='size-3.5 text-emerald-400' /> Copied!
+                    </>
+                  ) : (
+                    <>
+                      <Link className='size-3.5' /> Copy Same Link
+                    </>
+                  )}
+                </Button>
+                <Button
+                  size='sm'
+                  onClick={handleNativeShare}
+                  className='flex h-8 cursor-pointer items-center justify-center gap-1.5 bg-emerald-600 text-white text-xs hover:bg-emerald-700'
+                >
+                  <Share2 className='size-3.5' /> Share Invite
+                </Button>
               </div>
             </div>
 
@@ -361,7 +443,7 @@ export const JamModal = () => {
             <Button
               variant='outline'
               size='sm'
-              onClick={leaveJamRoom}
+              onClick={handleLeaveSession}
               className='flex w-full cursor-pointer items-center justify-center gap-1.5 border-destructive/30 text-destructive text-xs hover:bg-destructive/10'
             >
               <LogOut className='size-3.5' /> Leave Session
@@ -472,7 +554,7 @@ export const JamModal = () => {
                     <Button
                       variant='ghost'
                       size='sm'
-                      onClick={leaveJamRoom}
+                      onClick={handleLeaveSession}
                       className='cursor-pointer text-muted-foreground text-xs hover:text-destructive'
                     >
                       Cancel Room
@@ -558,24 +640,42 @@ export const JamModal = () => {
                     type='button'
                     variant='ghost'
                     size='sm'
-                    onClick={leaveJamRoom}
+                    onClick={handleLeaveSession}
                     className='cursor-pointer text-muted-foreground text-xs hover:text-foreground'
                   >
                     Cancel Connection
                   </Button>
                 )}
 
-                {/* Retry Button if an error occurred */}
+                {/* Retry or Reclaim Same Room if an error occurred */}
                 {jamError && !isJamConnecting && (
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='sm'
-                    onClick={handleJoin}
-                    className='flex cursor-pointer items-center justify-center gap-2 border-amber-500/40 text-amber-500 text-xs hover:bg-amber-500/10'
-                  >
-                    <RefreshCw className='size-3.5' /> Retry Connection
-                  </Button>
+                  <div className='flex flex-col gap-2'>
+                    <Button
+                      type='button'
+                      variant='outline'
+                      size='sm'
+                      onClick={handleJoin}
+                      className='flex cursor-pointer items-center justify-center gap-2 border-amber-500/40 text-amber-500 text-xs hover:bg-amber-500/10'
+                    >
+                      <RefreshCw className='size-3.5' /> Retry Connection
+                    </Button>
+                    {inputCode.trim() && (
+                      <Button
+                        type='button'
+                        size='sm'
+                        onClick={() => {
+                          setJamError(null)
+                          void createJamRoom(
+                            JamSessionService.cleanRoomCode(inputCode),
+                          ).catch(() => {})
+                        }}
+                        className='flex cursor-pointer items-center justify-center gap-2 text-xs'
+                      >
+                        <Radio className='size-3.5' /> Start{' '}
+                        {JamSessionService.cleanRoomCode(inputCode)} as Host
+                      </Button>
+                    )}
+                  </div>
                 )}
 
                 <p className='text-center text-[11px] text-muted-foreground'>

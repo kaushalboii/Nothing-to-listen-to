@@ -94,11 +94,11 @@ const items = [
         </p>
         <br />
         <p>
-          This interactive gallery visualizes the most iconic albums in music
-          history in a 1:1 square Voronoi force simulation. Explore timeless
-          records across Classic Rock, Pop, Hip-Hop, Electronic, Jazz, Soul,
-          Alternative, and Metal, hear synthesised previews, and dive into
-          tracklists.
+          This interactive gallery visualizes 10,000 curated songs and iconic
+          albums in a 1:1 square Voronoi force simulation. Explore trending
+          hits and timeless records across Tamil, Hindi, Telugu, Punjabi,
+          Malayalam, English, K-Pop, Latin, and Japanese music, stream ad-free
+          audio, and dive into full tracklists.
         </p>
       </>
     ),

@@ -89,8 +89,7 @@ export const ReportSongModal = () => {
       tmdbId: Date.now(),
       title: trackTitle,
       artist: 'User Requested',
-      poster:
-        'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400&q=80',
+      poster: vid ? `https://i.ytimg.com/vi/${vid}/hqdefault.jpg` : undefined,
       tracks: [
         {
           number: 1,

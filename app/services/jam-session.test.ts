@@ -224,4 +224,120 @@ describe('JamSessionService', () => {
     })
     expect(playFn).not.toHaveBeenCalled()
   })
+
+  it('promotes the present listener to Host with Collaborator permissions when the host leaves', () => {
+    const sendSpy = vi.spyOn(service, 'send').mockImplementation(() => {})
+    const permSpy = vi.fn()
+    service.setCallbacks({ onPermissionsChange: permSpy })
+
+    ;(service as any).role = 'guest'
+    ;(service as any).clientId = 'guest-1'
+    ;(service as any).roomCode = 'NTLT-KEEP'
+    ;(service as any).partnerConnected = true
+    ;(service as any).hostId = 'host-1'
+
+    // Receive WELCOME from original host showing guest-1 is first in roster
+    ;(service as any).handleIncomingMessage({
+      type: 'WELCOME',
+      senderId: 'host-1',
+      hostId: 'host-1',
+      guestIds: ['guest-1', 'guest-2'],
+      allowGuestControl: false,
+      participantCount: 3,
+      sentAt: Date.now(),
+    })
+
+    expect(service.getRole()).toBe('guest')
+
+    // Original host leaves (close / disconnect)
+    ;(service as any).handleIncomingMessage({
+      type: 'LEAVE',
+      senderId: 'host-1',
+      role: 'host',
+      sentAt: Date.now(),
+    })
+
+    expect(service.getRole()).toBe('host')
+    expect(service.getRoomCode()).toBe('NTLT-KEEP')
+    expect(service.getAllowGuestControl()).toBe(true)
+    expect(service.getParticipantCount()).toBe(2)
+    expect(permSpy).toHaveBeenCalledWith(true)
+    expect(sendSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'HOST_CHANGED',
+        newHostId: 'guest-1',
+        allowGuestControl: true,
+      }),
+    )
+
+    // Original host opens same room link again and sends HELLO -> joins as collaborator
+    ;(service as any).handleIncomingMessage({
+      type: 'HELLO',
+      senderId: 'returning-original-host',
+      role: 'guest',
+      sentAt: Date.now(),
+    })
+
+    expect(service.getParticipantCount()).toBe(3)
+    expect(sendSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'WELCOME',
+        hostId: 'guest-1',
+        allowGuestControl: true,
+      }),
+    )
+
+    sendSpy.mockRestore()
+  })
+
+  it('keeps secondary guests as collaborators when an earlier guest becomes Host', () => {
+    const sendSpy = vi.spyOn(service, 'send').mockImplementation(() => {})
+
+    ;(service as any).role = 'guest'
+    ;(service as any).clientId = 'guest-2'
+    ;(service as any).roomCode = 'NTLT-KEEP'
+    ;(service as any).partnerConnected = true
+
+    ;(service as any).handleIncomingMessage({
+      type: 'WELCOME',
+      senderId: 'host-1',
+      hostId: 'host-1',
+      guestIds: ['guest-1', 'guest-2'],
+      allowGuestControl: false,
+      participantCount: 3,
+      sentAt: Date.now(),
+    })
+
+    ;(service as any).handleIncomingMessage({
+      type: 'LEAVE',
+      senderId: 'host-1',
+      role: 'host',
+      sentAt: Date.now(),
+    })
+
+    expect(service.getRole()).toBe('guest')
+    expect((service as any).hostId).toBe('guest-1')
+
+    ;(service as any).handleIncomingMessage({
+      type: 'HOST_CHANGED',
+      senderId: 'guest-1',
+      newHostId: 'guest-1',
+      guestIds: ['guest-2'],
+      allowGuestControl: true,
+      sentAt: Date.now(),
+    })
+
+    expect(service.getRole()).toBe('guest')
+    expect(service.getAllowGuestControl()).toBe(true)
+    expect(sendSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'HELLO',
+        senderId: 'guest-2',
+        role: 'guest',
+        resume: true,
+      }),
+    )
+
+    sendSpy.mockRestore()
+  })
 })

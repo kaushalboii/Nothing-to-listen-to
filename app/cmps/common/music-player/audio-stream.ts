@@ -318,24 +318,29 @@ export async function resolveAdFreeAudioStream(
     videoId?: string
   },
   signal?: AbortSignal,
+  options?: { bypassCache?: boolean },
 ): Promise<string | null> {
-  const cacheKey = `${track.title}::${track.artist}`.toLowerCase()
+  const bypassCache = options?.bypassCache === true
+  const baseKey = `${track.title}::${track.artist}`.toLowerCase()
+  const inflightKey = bypassCache ? `${baseKey}::fresh` : baseKey
 
   // 1. In-memory check
-  if (memoryStreamCache.has(cacheKey)) {
-    return memoryStreamCache.get(cacheKey) ?? null
+  if (!bypassCache && memoryStreamCache.has(baseKey)) {
+    return memoryStreamCache.get(baseKey) ?? null
   }
 
   // 2. Persistent localStorage check (preserves resolution across visits)
-  const persistent = getPersistentCache()
-  const cachedEntry = persistent[cacheKey]
-  if (cachedEntry && Date.now() - cachedEntry.timestamp < CACHE_TTL_MS) {
-    memoryStreamCache.set(cacheKey, cachedEntry.url)
-    return cachedEntry.url
+  if (!bypassCache) {
+    const persistent = getPersistentCache()
+    const cachedEntry = persistent[baseKey]
+    if (cachedEntry && Date.now() - cachedEntry.timestamp < CACHE_TTL_MS) {
+      memoryStreamCache.set(baseKey, cachedEntry.url)
+      return cachedEntry.url
+    }
   }
 
   // Deduplicate concurrent resolutions for the same track
-  const existingInflight = inflightResolutions.get(cacheKey)
+  const existingInflight = inflightResolutions.get(inflightKey)
   if (existingInflight) {
     return existingInflight
   }
@@ -362,8 +367,8 @@ export async function resolveAdFreeAudioStream(
             preferLowData,
           )
           if (audioUrl) {
-            memoryStreamCache.set(cacheKey, audioUrl)
-            setPersistentCache(cacheKey, audioUrl)
+            memoryStreamCache.set(baseKey, audioUrl)
+            setPersistentCache(baseKey, audioUrl)
             return audioUrl
           }
         }
@@ -380,8 +385,8 @@ export async function resolveAdFreeAudioStream(
         signal,
       )
       if (audiusUrl) {
-        memoryStreamCache.set(cacheKey, audiusUrl)
-        setPersistentCache(cacheKey, audiusUrl)
+        memoryStreamCache.set(baseKey, audiusUrl)
+        setPersistentCache(baseKey, audiusUrl)
         return audiusUrl
       }
     }
@@ -394,19 +399,19 @@ export async function resolveAdFreeAudioStream(
         signal,
       )
       if (itunesUrl) {
-        memoryStreamCache.set(cacheKey, itunesUrl)
-        setPersistentCache(cacheKey, itunesUrl)
+        memoryStreamCache.set(baseKey, itunesUrl)
+        setPersistentCache(baseKey, itunesUrl)
         return itunesUrl
       }
     }
 
-    memoryStreamCache.set(cacheKey, null)
+    memoryStreamCache.set(baseKey, null)
     return null
   })().finally(() => {
-    inflightResolutions.delete(cacheKey)
+    inflightResolutions.delete(inflightKey)
   })
 
-  inflightResolutions.set(cacheKey, resolvePromise)
+  inflightResolutions.set(inflightKey, resolvePromise)
   return resolvePromise
 }
 

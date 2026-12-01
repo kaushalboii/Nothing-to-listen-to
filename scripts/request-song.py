@@ -311,7 +311,7 @@ def encode_dxt1(rgb_data, width, height):
                 
             c0, c1 = max_c, min_c
             c2 = ((2 * c0[0] + c1[0]) // 3, (2 * c0[1] + c1[1]) // 3, (2 * c0[2] + c1[2]) // 3)
-            c3 = ((c0[0] + 2 * c1[0]) // 3, (c0[1] + 2 * c1[0]) // 3, (c0[2] + 2 * c1[2]) // 3)
+            c3 = ((c0[0] + 2 * c1[0]) // 3, (c0[1] + 2 * c1[1]) // 3, (c0[2] + 2 * c1[2]) // 3)
             colors = [c0, c1, c2, c3]
             
             bits = 0
@@ -566,16 +566,21 @@ def main():
         "popularity": 99.8
     }
 
-    # Prepend new record and re-index to keep catalog size up to 1000 unique songs
+    # Prepend new record at #0 within Layer 0 (0..215) while keeping Layers 1..46 (216..9999)
+    # at their exact indices so the full 10,000-song catalog is preserved with zero atlas drift.
     updated_records = [new_record]
-    for r in records[:999]:
+    for r in records[:215]:
+        r_copy = dict(r)
+        r_copy["id"] = len(updated_records)
+        updated_records.append(r_copy)
+    for r in records[216:]:
         r_copy = dict(r)
         r_copy["id"] = len(updated_records)
         updated_records.append(r_copy)
 
     with open(JSON_OUTPUT, "w", encoding="utf-8") as f:
-        json.dump(updated_records, f, indent=2, ensure_ascii=False)
-    log(f"Prepended '{ver_title}' to {JSON_OUTPUT}")
+        json.dump(updated_records, f, separators=(",", ":"), ensure_ascii=False)
+    log(f"Prepended '{ver_title}' to {JSON_OUTPUT} (total {len(updated_records)} songs)")
 
     # 4b. Persist in requested-songs.json so daily sync never drops it
     requested_records = []
@@ -705,17 +710,22 @@ def main():
             f.write(dds_data)
         log(f"Wrote {dds_path}")
 
-    # Also save mobile JPEG atlas for devices without DDS (iOS/Android WebGL)
+    # Also save mobile JPEG atlas (1080x1080 for low/jpg) and 1980x1980 for mid/high
     if HAS_PIL:
         try:
             from PIL import Image
             img = Image.frombytes("RGB", (ATLAS_W, ATLAS_H), bytes(atlas_pixels))
-            for d in ["high", "mid", "low"]:
+            low_jpg_dir = os.path.join(PROJECT_DIR, "public", "media", "low", "jpg")
+            os.makedirs(low_jpg_dir, exist_ok=True)
+            low_jpg_path = os.path.join(low_jpg_dir, "0.jpg")
+            img.resize((1080, 1080), Image.Resampling.BILINEAR).save(low_jpg_path, "JPEG", quality=78)
+            log(f"Wrote mobile JPEG atlas: {low_jpg_path}")
+            for d in ["high", "mid"]:
                 jpg_dir = os.path.join(PROJECT_DIR, "public", "media", d, "jpg")
                 os.makedirs(jpg_dir, exist_ok=True)
                 jpg_path = os.path.join(jpg_dir, "0.jpg")
-                img.save(jpg_path, "JPEG", quality=85)
-                log(f"Wrote mobile JPEG atlas: {jpg_path}")
+                img.save(jpg_path, "JPEG", quality=80)
+                log(f"Wrote JPEG atlas: {jpg_path}")
         except Exception as e:
             log(f"Notice saving mobile JPEG atlas: {e}")
 

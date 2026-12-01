@@ -452,7 +452,7 @@ def search_youtube_video(query):
     return search_youtube_exact(query, "")
 
 def process_thumbnail_and_tile(idx, img_url, fallback_vid, tile_w=110, tile_h=165):
-    out_file = os.path.join(SINGLE_DIR, f"{idx}.jpg")
+    out_file = os.path.join(SINGLE_DIR, f"{idx}.jpg") if idx < 1000 else None
     dl_url = img_url if (img_url and img_url.startswith("http")) else f"https://img.youtube.com/vi/{fallback_vid}/hqdefault.jpg"
     
     img_bytes = None
@@ -475,8 +475,9 @@ def process_thumbnail_and_tile(idx, img_url, fallback_vid, tile_w=110, tile_h=16
                 from io import BytesIO
                 with Image.open(BytesIO(img_bytes)) as im:
                     im = im.convert("RGB")
-                    cover = im.resize((300, 300), Image.Resampling.LANCZOS)
-                    cover.save(out_file, "JPEG", quality=85)
+                    if out_file:
+                        cover = im.resize((300, 300), Image.Resampling.LANCZOS)
+                        cover.save(out_file, "JPEG", quality=85)
                     tile = im.resize((tile_w, tile_h), Image.Resampling.BILINEAR)
                     return tile.tobytes()
             except Exception:
@@ -488,7 +489,8 @@ def process_thumbnail_and_tile(idx, img_url, fallback_vid, tile_w=110, tile_h=16
             try:
                 with open(tmp_jpg, "wb") as f:
                     f.write(img_bytes)
-                subprocess.run(["sips", "-z", "300", "300", tmp_jpg, "--out", out_file], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                if out_file:
+                    subprocess.run(["sips", "-z", "300", "300", tmp_jpg, "--out", out_file], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 subprocess.run(["sips", "-s", "format", "bmp", "-z", str(tile_h), str(tile_w), tmp_jpg, "--out", bmp_path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 if os.path.exists(tmp_jpg):
                     os.remove(tmp_jpg)
@@ -518,7 +520,7 @@ def process_thumbnail_and_tile(idx, img_url, fallback_vid, tile_w=110, tile_h=16
             except Exception:
                 pass
 
-    if os.path.exists(out_file) and sys.platform == "darwin":
+    if out_file and os.path.exists(out_file) and sys.platform == "darwin":
         bmp_path = os.path.join(TMP_DIR, f"tile_{idx}.bmp")
         try:
             subprocess.run(["sips", "-s", "format", "bmp", "-z", str(tile_h), str(tile_w), out_file, "--out", bmp_path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -754,10 +756,9 @@ def main():
         title = s["title"].strip()
         artist = s["artist"].strip()
         k = f"{artist} - {title}".lower()
-        if k in seen_candidates or title.lower() in seen_candidates:
+        if k in seen_candidates:
             continue
         seen_candidates.add(k)
-        seen_candidates.add(title.lower())
         candidate_songs.append(s)
         if len(candidate_songs) >= max_daily_candidates:
             break
@@ -873,7 +874,40 @@ def main():
             r_copy["era"] = f"New & Trending ({curr_year - 1}-{curr_year})"
         final_records.append(r_copy)
 
-    log(f"Total curated catalog size: {len(final_records)} (Exact 216 Voroforce grid)")
+    # Proportionally interleave all languages evenly across the entire catalog
+    # so both mobile (0..4999) and desktop get balanced Tamil, Hindi, English, Telugu, etc.
+    from collections import defaultdict
+    lang_groups = defaultdict(list)
+    for rec in final_records:
+        lang_groups[rec.get("language") or "Other"].append(rec)
+
+    ordered_langs = sorted(lang_groups.keys(), key=lambda lk: -len(lang_groups[lk]))
+    lang_totals = {lk: len(lang_groups[lk]) for lk in ordered_langs}
+    lang_pos = {lk: 0 for lk in ordered_langs}
+    total_n = len(final_records)
+    interleaved_records = []
+
+    for i in range(total_n):
+        best_lang = None
+        best_deficit = -1e18
+        for lk in ordered_langs:
+            if lang_pos[lk] >= lang_totals[lk]:
+                continue
+            deficit = (i + 1) * (lang_totals[lk] / total_n) - lang_pos[lk]
+            if deficit > best_deficit:
+                best_deficit = deficit
+                best_lang = lk
+        rec = dict(lang_groups[best_lang][lang_pos[best_lang]])
+        lang_pos[best_lang] += 1
+        rec["id"] = i
+        if rec.get("artwork") == rec.get("poster_path"):
+            rec.pop("artwork", None)
+        if rec.get("backdrop_path") == rec.get("poster_path"):
+            rec.pop("backdrop_path", None)
+        interleaved_records.append(rec)
+
+    final_records = interleaved_records
+    log(f"Total curated & interleaved catalog size: {len(final_records)}")
 
     # 7c. Enrich missing direct ad-free CDN audio URLs via official catalog lookup
     key_hex = b"38346591".hex()
@@ -900,7 +934,7 @@ def main():
         return re.sub(r"\s+", " ", val).strip()
 
     def tokenize_song_text(val):
-        return [w for w in re.sub(r"[^a-z0-9\s]", " ", clean_song_text(val).lower()).split() if len(w) > 1]
+        return [w for w in re.sub(r"[^\w\s]", " ", clean_song_text(val).lower()).split() if len(w) > 1]
 
     def resolve_record_audio(rec):
         if rec.get("audio_url"):
@@ -971,9 +1005,9 @@ def main():
     enriched_count = sum(1 for r in final_records if r.get("audio_url"))
     log(f"Enriched {enriched_count}/{len(final_records)} songs with direct ad-free CDN audio URLs")
 
-    # 8. Save JSON file & Sync Status
+    # 8. Save compact JSON file & Sync Status
     with open(JSON_OUTPUT, "w", encoding="utf-8") as f:
-        json.dump(final_records, f, indent=2, ensure_ascii=False)
+        json.dump(final_records, f, separators=(",", ":"), ensure_ascii=False)
     log(f"Successfully wrote {JSON_OUTPUT}")
 
     status_data = {
@@ -1010,10 +1044,48 @@ def main():
 
     log(f"Detected {len(changed_layers)} changed atlas layers out of {num_layers}: {sorted(changed_layers)[:10]}{'...' if len(changed_layers) > 10 else ''}")
 
+    # Pre-load existing 110x165 tiles from mid/jpg atlases keyed by artwork URL
+    # so re-interleaved existing songs never waste network calls or fail rate limits.
+    existing_tile_cache = {}
+    if HAS_PIL and len(changed_layers) > 0:
+        from PIL import Image
+        loaded_atlas_imgs = {}
+        for old_i, old_rec in enumerate(existing_records):
+            art = old_rec.get("artwork") or old_rec.get("poster_path") or ""
+            if not art or art in existing_tile_cache:
+                continue
+            old_layer = old_i // TILES_PER_LAYER
+            if old_layer not in loaded_atlas_imgs:
+                mid_jpg_path = os.path.join(PROJECT_DIR, "public", "media", "mid", "jpg", f"{old_layer}.jpg")
+                if os.path.exists(mid_jpg_path):
+                    try:
+                        loaded_atlas_imgs[old_layer] = Image.open(mid_jpg_path).convert("RGB")
+                    except Exception:
+                        loaded_atlas_imgs[old_layer] = None
+                else:
+                    loaded_atlas_imgs[old_layer] = None
+            atlas_im = loaded_atlas_imgs.get(old_layer)
+            if atlas_im is not None:
+                tp = old_i % TILES_PER_LAYER
+                ox = (tp % COLS) * TILE_W
+                oy = (tp // COLS) * TILE_H
+                existing_tile_cache[art] = atlas_im.crop((ox, oy, ox + TILE_W, oy + TILE_H)).tobytes()
+
     def process_item(item):
         idx = item["id"]
-        art = item.get("artwork") or item.get("poster_path")
+        art = item.get("artwork") or item.get("poster_path") or ""
         vid = item.get("youtube_id", "AZ3U1PkKpYo")
+        cached_pixels = existing_tile_cache.get(art)
+        if cached_pixels and len(cached_pixels) == TILE_W * TILE_H * 3:
+            if idx < 1000 and HAS_PIL:
+                single_path = os.path.join(SINGLE_DIR, f"{idx}.jpg")
+                if not os.path.exists(single_path):
+                    try:
+                        from PIL import Image
+                        Image.frombytes("RGB", (TILE_W, TILE_H), cached_pixels).resize((300, 300), Image.Resampling.LANCZOS).save(single_path, "JPEG", quality=85)
+                    except Exception:
+                        pass
+            return idx, cached_pixels
         pixels = process_thumbnail_and_tile(idx, art, vid, TILE_W, TILE_H)
         return idx, pixels
 
@@ -1047,10 +1119,16 @@ def main():
             try:
                 from PIL import Image
                 img = Image.frombytes("RGB", (ATLAS_W, ATLAS_H), bytes(atlas_pixels))
-                for d in ["high", "mid", "low"]:
+                # Mobile JPEG atlases (low/jpg) are 1080x1080 to match WebGL RGBA8 mobile allocation
+                low_jpg_dir = os.path.join(PROJECT_DIR, "public", "media", "low", "jpg")
+                os.makedirs(low_jpg_dir, exist_ok=True)
+                img.resize((1080, 1080), Image.Resampling.BILINEAR).save(
+                    os.path.join(low_jpg_dir, f"{layer_idx}.jpg"), "JPEG", quality=78
+                )
+                for d in ["high", "mid"]:
                     jpg_dir = os.path.join(PROJECT_DIR, "public", "media", d, "jpg")
                     os.makedirs(jpg_dir, exist_ok=True)
-                    img.save(os.path.join(jpg_dir, f"{layer_idx}.jpg"), "JPEG", quality=85)
+                    img.save(os.path.join(jpg_dir, f"{layer_idx}.jpg"), "JPEG", quality=80)
             except Exception as e:
                 log(f"Notice saving JPEG atlas layer {layer_idx}: {e}")
         log(f"  Rebuilt layer {layer_idx}/{num_layers - 1} ({len(layer_items)} tracks)")

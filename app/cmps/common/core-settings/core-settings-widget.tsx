@@ -73,18 +73,18 @@ export function CoreSettingsWidget({
 
   const [preset, setPreset] = useState<VOROFORCE_PRESET | undefined>(
     storePreset && (!isMobile ? storePreset !== VOROFORCE_PRESET.mobile : true)
-      ? (!isMobile && storePreset === VOROFORCE_PRESET.minimal
-          ? VOROFORCE_PRESET.depth
+      ? (!isMobile && storePreset === VOROFORCE_PRESET.depth
+          ? VOROFORCE_PRESET.minimal
           : storePreset)
       : (isMobile
         ? VOROFORCE_PRESET.mobile
-        : VOROFORCE_PRESET.depth),
+        : VOROFORCE_PRESET.minimal),
   )
 
   const [cellLimit, setCellLimit] = useState<CELL_LIMIT | undefined>(
     storeCellLimit && (!isMobile ? true : storeCellLimit <= CELL_LIMIT.xs)
       ? storeCellLimit
-      : (isMobile ? CELL_LIMIT.xs : CELL_LIMIT.full),
+      : (isMobile ? CELL_LIMIT.xs : CELL_LIMIT.xs),
   )
 
   const [isDirty, setIsDirty] = useState(false)

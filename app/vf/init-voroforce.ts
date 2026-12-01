@@ -31,16 +31,16 @@ export const initVoroforce = ({
       state.setDeviceClass(DEVICE_CLASS.mobile)
     }
   } else {
-    // Desktop: auto-recover if state was previously stuck on mobile or minimal
+    // Desktop: default to Minimal preset (clean, crystal-clear 3D galaxy with zero dark mesh)
     if (
       state.preset === VOROFORCE_PRESET.mobile ||
-      !state.preset ||
-      state.preset === VOROFORCE_PRESET.minimal
+      state.preset === VOROFORCE_PRESET.depth ||
+      !state.preset
     ) {
-      state.setPreset(VOROFORCE_PRESET.depth)
+      state.setPreset(VOROFORCE_PRESET.minimal)
     }
     if (!state.cellLimit) {
-      state.setCellLimit(CELL_LIMIT.full)
+      state.setCellLimit(CELL_LIMIT.xs)
     }
     if (state.deviceClass === DEVICE_CLASS.mobile || !state.deviceClass) {
       state.setDeviceClass(DEVICE_CLASS.high)

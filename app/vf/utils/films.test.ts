@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import * as liveCatalog from '../../services/live-catalog'
 import type { VoroforceCell } from '../types'
 import { Film, type FilmBatches, getCellFilm } from './films'
 
@@ -79,7 +80,7 @@ describe('getCellFilm & cell-to-film indexing', () => {
     expect(film?.title).toBe('Song 42')
   })
 
-  it('generates 100% unique procedural cosmic tracks for cell IDs beyond catalog with zero repeats', async () => {
+  it('streams real live tracks for cell IDs beyond static catalog (up to 50,000+) instead of fake filler', async () => {
     const mockBatch = Array.from({ length: 216 }, (_, i) => ({
       id: i,
       title: `Song ${i}`,
@@ -92,34 +93,37 @@ describe('getCellFilm & cell-to-film indexing', () => {
     const batches: FilmBatches = new Map()
     batches.set(0, mockBatch)
 
-    const cell258 = {
-      id: 258,
-      index: 8000,
+    const spy = vi
+      .spyOn(liveCatalog, 'resolveLiveCellRecord')
+      .mockImplementation(async (cellId: number) => ({
+        id: cellId,
+        title: `Live Streamed Track #${cellId}`,
+        artist: 'Live Artist',
+        poster_path: 'https://example.com/art.jpg',
+        artwork: 'https://example.com/art.jpg',
+        audio_url: 'https://example.com/audio.mp4',
+        release_year: 2025,
+      }))
+
+    const cell15000 = {
+      id: 15000,
+      index: 15000,
     } as unknown as VoroforceCell
 
-    const film258 = await getCellFilm(cell258, batches)
-    expect(film258).toBeInstanceOf(Film)
-    expect(film258?.tmdbId).toBe(258)
-    expect(film258?.title).toContain('Opus 258')
-    expect(film258?.poster).toContain('data:image/svg+xml')
+    const film15000 = await getCellFilm(cell15000, batches)
+    expect(film15000).toBeInstanceOf(Film)
+    expect(film15000?.tmdbId).toBe(15000)
+    expect(film15000?.title).toBe('Live Streamed Track #15000')
+    expect(film15000?.audioUrl).toBe('https://example.com/audio.mp4')
 
-    const cell259 = {
-      id: 259,
-      index: 8001,
+    const cell50k = {
+      id: 49999,
+      index: 49999,
     } as unknown as VoroforceCell
-    const film259 = await getCellFilm(cell259, batches)
-    expect(film259?.tmdbId).toBe(259)
-    expect(film259?.title).toContain('Opus 259')
-    expect(film259?.title).not.toBe(film258?.title)
+    const film50k = await getCellFilm(cell50k, batches)
+    expect(film50k?.tmdbId).toBe(49999)
+    expect(film50k?.title).toBe('Live Streamed Track #49999')
 
-    // Verify 100,000 galaxy cell
-    const cell100k = {
-      id: 100000,
-      index: 100000,
-    } as unknown as VoroforceCell
-    const film100k = await getCellFilm(cell100k, batches)
-    expect(film100k?.tmdbId).toBe(100000)
-    expect(film100k?.title).toContain('Opus 100000')
-    expect(film100k?.poster).toContain('data:image/svg+xml')
+    spy.mockRestore()
   })
 })

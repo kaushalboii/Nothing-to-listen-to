@@ -861,11 +861,20 @@ void mediaColor(inout vec3 c, inout float a, in Plot plot) {
     int mediaCapacity = mediaCols * mediaRows;
     int totalSlots = min(10000, mediaCapacity * numLayers);
 
-    // Zero-repetition safeguard: verified commercial songs reside in the first totalSlots (up to 10,000 real songs).
-    // For every cell beyond that (up to 25,000+), render a procedurally unique cosmic vinyl record!
-    if (id >= totalSlots || id < 0) {
-        randomVinylColor(c, a, plot, uint(id));
+    // For cells beyond 10,000 (e.g. 25,000 & 50,000 live-streamed views), hash deterministically
+    // into our loaded 10,000 real album covers so the entire sphere renders real album artwork
+    // seamlessly at 60 FPS with zero blank holes or synthetic filler circles.
+    if (id < 0) {
+        randomVinylColor(c, a, plot, 0u);
         return;
+    }
+    if (id >= totalSlots && totalSlots > 0) {
+        uint h = (uint(id) ^ 61u) ^ (uint(id) >> 16u);
+        h = h + (h << 3u);
+        h = h ^ (h >> 4u);
+        h = h * 0x27d4eb2du;
+        h = h ^ (h >> 15u);
+        id = int(h % uint(totalSlots));
     }
 
     int layer = id / mediaCapacity % numLayers;
@@ -905,7 +914,7 @@ void mediaColor(inout vec3 c, inout float a, in Plot plot) {
         #endif
     } else if (iMediaVersion == 3) {
         #if MEDIA_BICUBIC_FILTER == 1
-            vec2 texSize = vec2(textureSize(uMediaV2Texture, 0).xy);
+            vec2 texSize = vec2(textureSize(uMediaV3Texture, 0).xy);
             vec2 tileTexSize = texSize*tileSize;
             c = bicubicFilter(uMediaV3Texture, vec3(mediaTexcoord, float(layer)), texSize).rgb;
         #else

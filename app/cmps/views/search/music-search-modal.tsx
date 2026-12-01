@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { searchLiveCatalog, type LiveStreamRecord } from '../../../services/live-catalog'
 import { store, useShallowState } from '../../../store'
 import { cn } from '../../../utils/tw'
 import { Film, VOROFORCE_MODE, handleModeChange } from '../../../vf'
@@ -65,6 +66,8 @@ export const MusicSearchModal = () => {
   const [selectedLang, setSelectedLang] = useState('All')
   const [selectedEra, setSelectedEra] = useState('All Eras')
   const [localRecords, setLocalRecords] = useState<any[]>([])
+  const [liveResults, setLiveResults] = useState<LiveStreamRecord[]>([])
+  const [isSearchingLive, setIsSearchingLive] = useState(false)
 
   // Load raw records from filmBatches or /json/0.json
   useEffect(() => {
@@ -88,6 +91,35 @@ export const MusicSearchModal = () => {
         .catch(() => {})
     }
   }, [filmBatches])
+
+  // Stream live search results from SoulSync / JioSaavn / Audius / iTunes on top of local catalog
+  useEffect(() => {
+    const trimmed = query.trim()
+    if (!searchOpen || trimmed.length < 2) {
+      setLiveResults([])
+      setIsSearchingLive(false)
+      return
+    }
+    const controller = new AbortController()
+    setIsSearchingLive(true)
+    const timer = setTimeout(() => {
+      void searchLiveCatalog(trimmed, controller.signal)
+        .then((res) => {
+          if (!controller.signal.aborted) {
+            setLiveResults(res)
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) {
+            setIsSearchingLive(false)
+          }
+        })
+    }, 280)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [query, searchOpen])
 
   // Global keyboard shortcuts (Cmd+K, Ctrl+K, /)
   useEffect(() => {
@@ -169,6 +201,23 @@ export const MusicSearchModal = () => {
       return tokens.every((token) => combined.includes(token))
     })
   }, [searchOpen, localRecords, query, selectedLang, selectedEra])
+
+  const displayResults = useMemo(() => {
+    if (liveResults.length === 0) return filtered
+    const seen = new Set(
+      filtered.map(
+        (r) =>
+          `${String(r.artist || '').toLowerCase()}::${String(r.title || '').toLowerCase()}`,
+      ),
+    )
+    const extraLive = liveResults.filter((r) => {
+      const k = `${r.artist.toLowerCase()}::${r.title.toLowerCase()}`
+      if (seen.has(k)) return false
+      seen.add(k)
+      return true
+    })
+    return [...filtered.slice(0, 60), ...extraLive]
+  }, [filtered, liveResults])
 
   if (!searchOpen) return null
 
@@ -342,11 +391,13 @@ export const MusicSearchModal = () => {
 
         {/* Search Results List */}
         <div className='flex-1 divide-y divide-border/20 overflow-y-auto p-2'>
-          {filtered.length === 0 ? (
+          {displayResults.length === 0 ? (
             <div className='flex flex-col items-center justify-center px-4 py-10 text-center'>
               <Music2 className='mb-3 size-10 text-muted-foreground/50' />
               <p className='font-bold text-foreground text-sm'>
-                No songs found
+                {isSearchingLive
+                  ? 'Streaming live catalog search...'
+                  : 'No songs found'}
               </p>
               <p className='mt-1 max-w-xs text-muted-foreground text-xs'>
                 Try adjusting your search query, or requesting this track to be
@@ -369,7 +420,7 @@ export const MusicSearchModal = () => {
               </Button>
             </div>
           ) : (
-            filtered.map((record) => {
+            displayResults.map((record) => {
               const filmMock = {
                 tmdbId: record.id,
                 title: record.title,
@@ -443,7 +494,7 @@ export const MusicSearchModal = () => {
           <div className='flex items-center gap-1.5'>
             <Sparkles className='size-3.5 text-primary' />
             <span>
-              Showing {filtered.length} of {localRecords.length} songs
+              Showing {displayResults.length} of {localRecords.length} catalog + live tracks
             </span>
           </div>
           <div className='flex items-center gap-2'>

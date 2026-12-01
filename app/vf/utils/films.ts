@@ -1,3 +1,7 @@
+import {
+  type LiveStreamRecord,
+  resolveLiveCellRecord,
+} from '../../services/live-catalog'
 import type { VoroforceCell } from '../types'
 
 export interface TrackItem {
@@ -397,13 +401,22 @@ export const getCellFilm = async (
     }
   }
 
-  // 1. Return verified catalog song if cell falls within catalog batch (e.g. 0 to 999)
+  // 1. Return verified catalog song if cell falls within catalog batch (e.g. 0 to 9,999)
   const batchLen = filmBatch && filmBatch.length > 0 ? filmBatch.length : 0
   if (rawId >= 0 && rawId < batchLen && filmBatch?.[rawId]) {
     return new Film(filmBatch[rawId])
   }
 
-  // 2. Beyond catalog: generate a 100% unique procedural cosmic track (ZERO repeats!)
+  // 2. Beyond static batch (e.g. 10,000 to 50,000+): stream a real song live on demand
+  const liveRecord = await resolveLiveCellRecord(
+    rawId,
+    filmBatch as LiveStreamRecord[] | undefined,
+  )
+  if (liveRecord) {
+    return new Film(liveRecord)
+  }
+
+  // 3. Final fallback only if offline with zero batch data
   return createProceduralCosmicFilm(rawId)
 }
 

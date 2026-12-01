@@ -74,6 +74,7 @@ export enum CELL_LIMIT {
   xs = 5000,
   full = 10000,
   sm = 25000,
+  md = 50000,
 }
 
 export const CELL_LIMIT_ITEMS = [
@@ -98,7 +99,11 @@ export const CELL_LIMIT_ITEMS = [
   },
   {
     value: CELL_LIMIT.sm,
-    label: '25,000 (Deep Space • 100% Unique)',
+    label: '25,000 (Deep Space • Live Streamed)',
+  },
+  {
+    value: CELL_LIMIT.md,
+    label: '50,000 (Universe • Live Streamed)',
   },
 ]
 

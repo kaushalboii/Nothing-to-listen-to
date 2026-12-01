@@ -100,9 +100,7 @@ export const MusicPlayer = () => {
     setStoreIsPlaying(isPlaying)
   }, [isPlaying, setStoreIsPlaying])
 
-  const togglePlayPauseRef = useRef<() => void>(() => {})
-
-  // Escape key cancels video or dismisses the player; also handle desktop Tray / Media Keys
+  // Escape key cancels video or dismisses the player
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -113,23 +111,9 @@ export const MusicPlayer = () => {
         }
       }
     }
-    const handleDesktopMediaKey = (e: Event) => {
-      const action = (e as CustomEvent<string>).detail
-      if (action === 'playpause') {
-        togglePlayPauseRef.current()
-      } else if (action === 'next') {
-        nextTrack()
-      } else if (action === 'prev') {
-        prevTrack()
-      }
-    }
     window.addEventListener('keydown', handleKeyDown)
-    window.addEventListener('ntlt:media-key', handleDesktopMediaKey)
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown)
-      window.removeEventListener('ntlt:media-key', handleDesktopMediaKey)
-    }
-  }, [showVideo, activeTrack, stopTrack, nextTrack, prevTrack])
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [showVideo, activeTrack, stopTrack])
 
   // Mobile swipe down to minimize gesture handler
   const touchStartY = useRef<number | null>(null)
@@ -718,8 +702,6 @@ export const MusicPlayer = () => {
       }
     }
   }
-
-  togglePlayPauseRef.current = togglePlayPause
 
   const recoverAudioStream = () => {
     if (!retriedAudioError && activeTrack) {

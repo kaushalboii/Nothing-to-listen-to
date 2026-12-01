@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ntlt-app-v2'
+const CACHE_NAME = 'ntlt-app-v3'
 
 self.addEventListener('install', () => {
   self.skipWaiting()

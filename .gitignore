@@ -35,7 +35,3 @@ public/tmp.webm
 /playwright-report/
 /blob-report/
 /playwright/.cache/scripts/dxt1_encoder
-
-# Tauri
-src-tauri/target/
-src-tauri/gen/

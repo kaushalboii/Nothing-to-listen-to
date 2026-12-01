@@ -23,8 +23,7 @@ function computeStandalone(): boolean {
   return (
     window.matchMedia?.('(display-mode: standalone)').matches === true ||
     (window.navigator as unknown as { standalone?: boolean }).standalone ===
-      true ||
-    '__TAURI_INTERNALS__' in window
+      true
   )
 }
 
@@ -78,11 +77,7 @@ export function initPwaListeners() {
 }
 
 export function registerAppServiceWorker(swUrl: string) {
-  if (
-    typeof window === 'undefined' ||
-    !('serviceWorker' in navigator) ||
-    '__TAURI_INTERNALS__' in window
-  ) {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
     return
   }
 

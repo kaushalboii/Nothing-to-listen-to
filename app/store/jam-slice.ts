@@ -215,6 +215,7 @@ export const createJamSlice: StateCreator<
         jamRole: null,
         jamError: null,
         jamLatency: null,
+        jamParticipantCount: 0,
         allowGuestControl: false,
         remoteReaction: null,
       })

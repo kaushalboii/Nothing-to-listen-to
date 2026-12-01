@@ -206,12 +206,12 @@ export default {
             },
           },
           iChannel0: {
-            src: '/assets/rust.jpg',
+            src: `${(import.meta.env.BASE_URL || '/').replace(/\/$/, '')}/assets/rust.jpg`,
             width: 512,
             height: 512,
           },
           iChannel1: {
-            src: '/assets/noise.png',
+            src: `${(import.meta.env.BASE_URL || '/').replace(/\/$/, '')}/assets/noise.png`,
             width: 256,
             height: 256,
           },

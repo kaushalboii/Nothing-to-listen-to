@@ -228,43 +228,43 @@ function useIntroVisible() {
     return () => clearTimeout(safetyTimer)
   }, [])
 
-  if (OBSCURE_VISUAL_DEFECTS) {
-    useEffect(() => {
-      const initialDelay = isMobileDevice()
-        ? Math.min(revealScreenDelay, 150)
-        : Math.min(revealScreenDelay, 300)
-      const timeoutId = setTimeout(() => {
+  useEffect(() => {
+    if (!OBSCURE_VISUAL_DEFECTS) return
+    const initialDelay = isMobileDevice()
+      ? Math.min(revealScreenDelay, 150)
+      : Math.min(revealScreenDelay, 300)
+    const timeoutId = setTimeout(() => {
+      hideScreen = false
+      forceUpdate()
+    }, initialDelay)
+    return () => clearTimeout(timeoutId)
+  }, [revealScreenDelay])
+
+  useEffect(() => {
+    if (!OBSCURE_VISUAL_DEFECTS) return
+    let timeout: NodeJS.Timeout
+    let lastWidth = typeof window !== 'undefined' ? window.innerWidth : 0
+
+    const onResize = () => {
+      const currentWidth = window.innerWidth
+      if (isMobileDevice() || Math.abs(currentWidth - lastWidth) < 50) {
+        lastWidth = currentWidth
+        return
+      }
+      lastWidth = currentWidth
+      hideScreen = true
+      forceUpdate()
+      clearTimeout(timeout)
+      timeout = setTimeout(() => {
         hideScreen = false
         forceUpdate()
-      }, initialDelay)
-      return () => clearTimeout(timeoutId)
-    }, [revealScreenDelay])
-
-    useEffect(() => {
-      let timeout: NodeJS.Timeout
-      let lastWidth = typeof window !== 'undefined' ? window.innerWidth : 0
-
-      const onResize = () => {
-        const currentWidth = window.innerWidth
-        if (isMobileDevice() || Math.abs(currentWidth - lastWidth) < 50) {
-          lastWidth = currentWidth
-          return
-        }
-        lastWidth = currentWidth
-        hideScreen = true
-        forceUpdate()
-        clearTimeout(timeout)
-        timeout = setTimeout(() => {
-          hideScreen = false
-          forceUpdate()
-        }, 150)
-      }
-      window.addEventListener('resize', onResize)
-      return () => {
-        window.removeEventListener('resize', onResize)
-      }
-    }, [])
-  }
+      }, 150)
+    }
+    window.addEventListener('resize', onResize)
+    return () => {
+      window.removeEventListener('resize', onResize)
+    }
+  }, [])
 
   // If intro has already been played or preset exists, intro is not visible
   if (playedIntro && preset) {

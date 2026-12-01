@@ -107,9 +107,9 @@ class AudioCacheManager {
         return true
       }
 
-      // Fetch with timeout to prevent hanging on degraded connections
+      // Fetch with timeout to prevent hanging on degraded connections while allowing full 320kbps tracks
       const controller = new AbortController()
-      const timeout = setTimeout(() => controller.abort(), 20000)
+      const timeout = setTimeout(() => controller.abort(), 60000)
 
       const response = await fetch(url, {
         signal: controller.signal,

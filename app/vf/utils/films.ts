@@ -77,8 +77,15 @@ export type AlbumBatch = FilmBatch
 export type AlbumBatches = FilmBatches
 
 const batchLoadPromises = new Map<number, Promise<FilmData[] | undefined>>()
+const cachedBatches = new Map<number, FilmData[]>()
 
-const loadCellFilmBatch = async (batchIndex: number): Promise<FilmData[] | undefined> => {
+export const loadCellFilmBatch = async (
+  batchIndex: number,
+): Promise<FilmData[] | undefined> => {
+  const existing = cachedBatches.get(batchIndex)
+  if (existing && existing.length > 0) {
+    return existing
+  }
   if (batchLoadPromises.has(batchIndex)) {
     return batchLoadPromises.get(batchIndex)
   }
@@ -89,13 +96,17 @@ const loadCellFilmBatch = async (batchIndex: number): Promise<FilmData[] | undef
       import.meta.env.VITE_MUSIC_INFO_BASE_URL ??
       import.meta.env.VITE_FILM_INFO_BASE_URL ??
       `${normalizedBase}/json`
-    const url = `${baseUrl}/${batchIndex}.json?v=${Date.now().toString(36)}`
+    const url = `${baseUrl}/${batchIndex}.json`
     try {
-      const response = await fetch(url, { cache: 'no-cache' })
+      const response = await fetch(url)
       if (!response.ok) {
         throw new Error(`HTTP error! Status: ${response.status}`)
       }
-      return (await response.json()) as FilmData[]
+      const data = (await response.json()) as FilmData[]
+      if (Array.isArray(data) && data.length > 0) {
+        cachedBatches.set(batchIndex, data)
+      }
+      return data
     } catch (error) {
       console.log('batchIndex', batchIndex)
       console.error('Error loading JSON:', error)

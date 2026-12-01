@@ -244,7 +244,7 @@ export default {
         uniforms: {
           fEdge0: { value: 0.25 },
           iChannel1: {
-            src: '/assets/noise.png',
+            src: `${(import.meta.env.BASE_URL || '/').replace(/\/$/, '')}/assets/noise.png`,
             width: 256,
             height: 256,
           },

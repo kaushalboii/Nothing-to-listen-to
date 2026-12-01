@@ -7,6 +7,7 @@ export const FilmPoster = ({
   film,
   onPointerOver,
   className = '',
+  eager = false,
 }: {
   film: {
     tmdbId?: number
@@ -16,6 +17,7 @@ export const FilmPoster = ({
   }
   onPointerOver?: PointerEventHandler<HTMLImageElement>
   className?: string
+  eager?: boolean
 }) => {
   const [useLocalFallback, setUseLocalFallback] = useState(false)
   const [hasError, setHasError] = useState(false)
@@ -67,8 +69,8 @@ export const FilmPoster = ({
   return (
     <img
       src={src}
-      loading='lazy'
-      decoding='async'
+      loading={eager ? 'eager' : 'lazy'}
+      decoding={eager ? 'sync' : 'async'}
       alt={film.title}
       className={cn(
         'aspect-square rounded-md object-cover shadow-md transition-opacity duration-300',

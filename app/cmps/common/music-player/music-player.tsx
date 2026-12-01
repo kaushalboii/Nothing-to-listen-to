@@ -312,21 +312,39 @@ export const MusicPlayer = () => {
     }
 
     setRetriedAudioError(false)
-    if (activeTrack.audioUrl) {
-      setAudioUrl(activeTrack.audioUrl)
-      setStreamMode('audio')
-      setShowVideo(false)
-      return
-    }
-
     const controller = new AbortController()
-    setStreamMode('resolving')
-    setAudioUrl(null)
     setIsOfflineCached(false)
     setIsPlaying(false)
     setCurrentTime(0)
     setDuration(0)
     setShowVideo(false)
+
+    if (activeTrack.audioUrl) {
+      const directUrl = activeTrack.audioUrl
+      setAudioUrl(directUrl)
+      setStreamMode('audio')
+      void audioCache.getCachedAudioBlobUrl(directUrl).then((cachedBlob) => {
+        if (controller.signal.aborted) return
+        if (cachedBlob) {
+          setAudioUrl(cachedBlob)
+          setIsOfflineCached(true)
+        } else {
+          void audioCache
+            .cacheAudio(directUrl, activeTrack.title)
+            .then((saved) => {
+              if (saved && !controller.signal.aborted) {
+                setIsOfflineCached(true)
+              }
+            })
+        }
+      })
+      return () => {
+        controller.abort()
+      }
+    }
+
+    setStreamMode('resolving')
+    setAudioUrl(null)
 
     void resolveAdFreeAudioStream(activeTrack, controller.signal).then(
       async (resolvedUrl) => {
@@ -392,7 +410,9 @@ export const MusicPlayer = () => {
     const audio = audioRef.current
     if (streamMode !== 'audio' || !audioUrl || !audio) return
 
-    audio.currentTime = 0
+    if (audio.readyState >= 1) {
+      audio.currentTime = 0
+    }
     const playPromise = audio.play()
     if (playPromise) {
       playPromise
@@ -518,7 +538,11 @@ export const MusicPlayer = () => {
             typeof data?.info?.errorCode === 'number')
 
         if (isEnded || isError) {
-          nextTrack()
+          if (playlist.length > 1) {
+            nextTrack()
+          } else {
+            setIsPlaying(false)
+          }
         }
       } catch (_) {}
     }
@@ -527,24 +551,31 @@ export const MusicPlayer = () => {
     return () => {
       window.removeEventListener('message', handleMessage)
     }
-  }, [streamMode, nextTrack])
+  }, [streamMode, nextTrack, playlist.length])
 
   useEffect(() => {
     if (streamMode !== 'youtube') return
-    let player: any = null
 
     const initPlayer = () => {
       if ((window as any).YT?.Player && iframeRef.current) {
         try {
-          player = new (window as any).YT.Player(iframeRef.current, {
+          new (window as any).YT.Player(iframeRef.current, {
             events: {
               onStateChange: (event: any) => {
                 if (event?.data === 0) {
-                  nextTrack()
+                  if (playlist.length > 1) {
+                    nextTrack()
+                  } else {
+                    setIsPlaying(false)
+                  }
                 }
               },
               onError: () => {
-                nextTrack()
+                if (playlist.length > 1) {
+                  nextTrack()
+                } else {
+                  setIsPlaying(false)
+                }
               },
             },
           })
@@ -567,15 +598,7 @@ export const MusicPlayer = () => {
         initPlayer()
       }
     }
-
-    return () => {
-      if (player && typeof player.destroy === 'function') {
-        try {
-          player.destroy()
-        } catch (_) {}
-      }
-    }
-  }, [streamMode, videoId, playlistIndex, nextTrack])
+  }, [streamMode, videoId, playlistIndex, nextTrack, playlist.length])
 
   const handleIframeLoad = () => {
     try {
@@ -663,7 +686,22 @@ export const MusicPlayer = () => {
     }
   }
 
-  if (!playerOpen || !activeTrack) return null
+  const recoverAudioStream = () => {
+    if (!retriedAudioError && activeTrack) {
+      setRetriedAudioError(true)
+      setStreamMode('resolving')
+      void resolveAdFreeAudioStream(activeTrack).then((freshUrl) => {
+        if (freshUrl && freshUrl !== audioUrl) {
+          setAudioUrl(freshUrl)
+          setStreamMode('audio')
+        } else {
+          setStreamMode('youtube')
+        }
+      })
+    } else {
+      setStreamMode('youtube')
+    }
+  }
 
   return (
     <>
@@ -679,6 +717,13 @@ export const MusicPlayer = () => {
           onPause={() => setIsPlaying(false)}
           onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
           onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+          onStalled={() => {
+            const audio = audioRef.current
+            if (audio && audio.paused === false && audio.readyState < 3) {
+              audio.load()
+              void audio.play().catch(() => {})
+            }
+          }}
           onEnded={() => {
             if (isJamConnected && jamRole !== 'host' && !canControlJam) {
               return
@@ -689,22 +734,7 @@ export const MusicPlayer = () => {
               setIsPlaying(false)
             }
           }}
-          onError={() => {
-            if (!retriedAudioError && activeTrack) {
-              setRetriedAudioError(true)
-              setStreamMode('resolving')
-              void resolveAdFreeAudioStream(activeTrack).then((freshUrl) => {
-                if (freshUrl && freshUrl !== audioUrl) {
-                  setAudioUrl(freshUrl)
-                  setStreamMode('audio')
-                } else {
-                  setStreamMode('youtube')
-                }
-              })
-            } else {
-              setStreamMode('youtube')
-            }
-          }}
+          onError={recoverAudioStream}
         />
       )}
 

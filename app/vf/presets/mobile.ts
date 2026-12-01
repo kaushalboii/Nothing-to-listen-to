@@ -1,6 +1,6 @@
 import controls from '../config/controls'
 import display from '../config/display'
-import { mediaConfigWithUncompressedSingleVersion } from '../config/media'
+import mediaConfig from '../config/media'
 import { CELL_LIMIT, VOROFORCE_MODE } from '../consts'
 
 export default {
@@ -13,8 +13,8 @@ export default {
     renderInParallel: false,
   },
   media: {
-    ...mediaConfigWithUncompressedSingleVersion,
-    preload: 'first',
+    ...mediaConfig,
+    preload: 'v0',
   },
   controls,
   revealScreenDelay: {

@@ -173,6 +173,7 @@ export const FilmViewFooter = ({
             const albumTracks: ActiveTrack[] =
               film.tracks && film.tracks.length > 0
                 ? film.tracks.map((t) => ({
+                    id: film.tmdbId,
                     title: t.title,
                     artist: film.artist,
                     albumTitle: film.title,
@@ -183,6 +184,7 @@ export const FilmViewFooter = ({
                   }))
                 : [
                     {
+                      id: film.tmdbId,
                       title: film.title,
                       artist: film.artist,
                       albumTitle: film.title,

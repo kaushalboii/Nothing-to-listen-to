@@ -217,7 +217,7 @@ export class Voroforce extends CustomEventTarget {
 
     // setTimeout drift detection
     let last = performance.now()
-    setInterval(() => {
+    this.driftCheckInterval = setInterval(() => {
       const now = performance.now()
       const diff = now - last
       last = now
@@ -389,6 +389,10 @@ export class Voroforce extends CustomEventTarget {
   }
 
   removeEventListeners() {
+    if (this.driftCheckInterval) {
+      clearInterval(this.driftCheckInterval)
+      this.driftCheckInterval = null
+    }
     this.ticker.removeEventListener('tick', this.update)
     this.dimensions.removeEventListener('resize', this.resize)
     if (this.onActivityHandler && typeof window !== 'undefined') {
@@ -415,13 +419,13 @@ export class Voroforce extends CustomEventTarget {
   dispose() {
     this.removeEventListeners()
     this.disposeDevTools()
-    this.simulation.dispose()
-    this.display.dispose()
-    this.controls.dispose()
-    this.dimensions.dispose()
-    this.ticker.dispose()
-    this.loader.dispose()
-    this.store.dispose()
+    this.simulation?.dispose?.()
+    this.display?.dispose?.()
+    this.controls?.dispose?.()
+    this.dimensions?.dispose?.()
+    this.ticker?.kill?.()
+    this.loader?.dispose?.()
+    this.store?.dispose?.()
   }
 }
 

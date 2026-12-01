@@ -35,7 +35,7 @@ export const FilmPreview = ({ poster = true }: { poster?: boolean }) => {
     }),
   )
 
-  if (config && 'enabled' in config && !config.enabled) return null
+  const isDisabled = Boolean(config && 'enabled' in config && !config.enabled)
   const neighborOriginMod = useRef<number>(
     config && 'neighborOriginMod' in config
       ? (config.neighborOriginMod ?? 1)
@@ -266,6 +266,8 @@ export const FilmPreview = ({ poster = true }: { poster?: boolean }) => {
     [dimensionsRef],
   )
 
+  if (isDisabled) return null
+
   return (
     <>
       {film && (
@@ -290,6 +292,7 @@ export const FilmPreview = ({ poster = true }: { poster?: boolean }) => {
               <FilmPoster
                 key={film.tmdbId}
                 film={film}
+                eager
                 className={cn(
                   'w-full max-w-[150px] shrink-0 basis-1/4 rounded-2xl lg:max-w-[300px] lg:basis-1/4',
                   {

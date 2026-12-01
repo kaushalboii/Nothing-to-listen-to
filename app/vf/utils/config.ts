@@ -76,7 +76,11 @@ const handleCustomLinkParam = (
       userConfig.customLinks.push(customLink)
     }
     setUserConfig(userConfig)
-    window.history.replaceState({}, document.title, '/')
+    window.history.replaceState(
+      {},
+      document.title,
+      import.meta.env.BASE_URL || '/',
+    )
   } catch (e) {}
 }
 

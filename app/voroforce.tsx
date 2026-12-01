@@ -20,12 +20,26 @@ export function Voroforce() {
       (s) => s.preset,
       () => {
         setTimeout(() => {
-          void tryInit()
-        }, 700)
+          const current = store.getState().voroforce
+          if (current) {
+            try {
+              current.dispose()
+            } catch (_) {}
+            store.setState({ voroforce: undefined })
+          }
+          tryInit()
+        }, 100)
       },
     )
     return () => {
       unsub()
+      const current = store.getState().voroforce
+      if (current) {
+        try {
+          current.dispose()
+        } catch (_) {}
+        store.setState({ voroforce: undefined })
+      }
     }
   }, [])
 

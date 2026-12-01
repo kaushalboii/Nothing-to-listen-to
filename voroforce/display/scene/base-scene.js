@@ -320,13 +320,17 @@ export default class BaseScene {
     // All 3 compression tiers share identical atlas data (low/dds/0..46.dds).
     // Alias v1/v2 to primaryTexture (v0) so the browser never wastes 184MB re-downloading
     // duplicate mid/high DDS atlases and finishes streaming all 47 layers 3x faster.
+    // On mobile (compressedSupported === false), low/jpg atlases are 1080x1080 to reduce
+    // download size and RGBA8 GPU memory by ~3.4x.
     let primaryTexture = null
     this.compressedMediaGridTextures = this.getCompressedMediaVersions().map(
       (mediaVersion, index) => {
         if (!mediaVersion || index > 0) {
           return primaryTexture
         }
-        const { width, height, layers } = mediaVersion
+        const width = compressedSupported ? mediaVersion.width : 1080
+        const height = compressedSupported ? mediaVersion.height : 1080
+        const { layers } = mediaVersion
         const tex = new CompressedMediaGridArrayTexture(this.gl, {
           width,
           height,
@@ -338,17 +342,19 @@ export default class BaseScene {
       },
     )
 
-    this.virtualMediaGridTextures = this.getUnCompressedMediaVersions().map(
-      (mediaVersion) => {
-        const { width, height, layers } = mediaVersion
-        return new VirtualMediaGridArrayTexture(this.gl, {
-          width,
-          height,
-          length: layers,
-          mediaVersion,
+    // Virtual uncompressed single texture is unused when compressed/grid v0 is present;
+    // avoid allocating ~737MB of dead GPU RGBA8 storage.
+    this.virtualMediaGridTextures = primaryTexture
+      ? []
+      : this.getUnCompressedMediaVersions().map((mediaVersion) => {
+          const { width, height, layers } = mediaVersion
+          return new VirtualMediaGridArrayTexture(this.gl, {
+            width,
+            height,
+            length: layers,
+            mediaVersion,
+          })
         })
-      },
-    )
 
     this.loader.addEventListener(
       'mediaLayerLoaded',

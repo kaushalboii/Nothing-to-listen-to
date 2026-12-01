@@ -13,6 +13,7 @@ import { searchLiveCatalog, type LiveStreamRecord } from '../../../services/live
 import { store, useShallowState } from '../../../store'
 import { cn } from '../../../utils/tw'
 import { Film, VOROFORCE_MODE, handleModeChange } from '../../../vf'
+import { loadCellFilmBatch } from '../../../vf/utils/films'
 import { Button } from '../../ui/button'
 import { AlbumCover } from '../film/shared/film-poster'
 
@@ -69,26 +70,22 @@ export const MusicSearchModal = () => {
   const [liveResults, setLiveResults] = useState<LiveStreamRecord[]>([])
   const [isSearchingLive, setIsSearchingLive] = useState(false)
 
-  // Load raw records from filmBatches or /json/0.json
+  // Load raw records from shared filmBatches cache
   useEffect(() => {
     const batch = filmBatches.get(0)
     if (batch && batch.length > 0) {
       setLocalRecords(batch)
-    } else {
-      const rawBase = import.meta.env.BASE_URL || '/'
-      const normalizedBase = rawBase.endsWith('/')
-        ? rawBase.slice(0, -1)
-        : rawBase
-      fetch(`${normalizedBase}/json/0.json?v=${Date.now().toString(36)}`, {
-        cache: 'no-cache',
-      })
-        .then((res) => res.json())
-        .then((data) => {
-          if (Array.isArray(data)) {
-            setLocalRecords(data)
-          }
-        })
-        .catch(() => {})
+      return
+    }
+    let cancelled = false
+    void loadCellFilmBatch(0).then((data) => {
+      if (!cancelled && Array.isArray(data) && data.length > 0) {
+        filmBatches.set(0, data)
+        setLocalRecords(data)
+      }
+    })
+    return () => {
+      cancelled = true
     }
   }, [filmBatches])
 
@@ -281,8 +278,12 @@ export const MusicSearchModal = () => {
 
   const handlePlayDirect = (e: React.MouseEvent, record: any) => {
     e.stopPropagation()
+    const recordId =
+      typeof record.id === 'number' ? record.id : Number(record.id)
+    const safeId = Number.isFinite(recordId) ? recordId : undefined
     if (Array.isArray(record.tracks) && record.tracks.length > 0) {
       const tracks = record.tracks.map((t: any) => ({
+        id: safeId,
         title: t.title,
         artist: record.artist,
         albumTitle: record.title,
@@ -296,6 +297,7 @@ export const MusicSearchModal = () => {
       const firstTrack = record.tracks?.[0]
       const firstTitle = firstTrack?.title ?? record.title
       playTrack({
+        id: safeId,
         title: firstTitle,
         artist: record.artist,
         albumTitle: record.title,
@@ -469,7 +471,7 @@ export const MusicSearchModal = () => {
                       variant='ghost'
                       onClick={(e) => handlePlayDirect(e, record)}
                       className='size-8 cursor-pointer rounded-full bg-red-600/10 p-0 text-red-600 transition-colors hover:bg-red-600 hover:text-white'
-                      title='Stream on YouTube'
+                      title='Play Song'
                     >
                       <Play className='size-3.5 fill-current' />
                     </Button>

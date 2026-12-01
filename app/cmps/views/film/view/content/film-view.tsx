@@ -34,11 +34,12 @@ export const FilmView = ({
   )
 
   const [backdropHidden, setBackdropHidden] = useState(true)
-  const [backdropErrored, setBackdropErrored] = useState(true)
+  const [backdropErrored, setBackdropErrored] = useState(false)
 
   useEffect(() => {
     if (filmRef.current?.tmdbId !== film?.tmdbId) {
       setBackdropHidden(true)
+      setBackdropErrored(false)
     }
     filmRef.current = film
   }, [film])
@@ -49,6 +50,7 @@ export const FilmView = ({
     if (!film) return []
     if (film.tracks && film.tracks.length > 0) {
       return film.tracks.map((t) => ({
+        id: film.tmdbId,
         title: t.title,
         artist: film.artist,
         albumTitle: film.title,
@@ -61,6 +63,7 @@ export const FilmView = ({
     const firstTitle = film.title
     return [
       {
+        id: film.tmdbId,
         title: firstTitle,
         artist: film.artist,
         albumTitle: film.title,
@@ -73,6 +76,15 @@ export const FilmView = ({
   }, [film])
 
   if (!film) return null
+
+  const rawBase = import.meta.env.BASE_URL || '/'
+  const normalizedBase = rawBase.endsWith('/') ? rawBase.slice(0, -1) : rawBase
+  const backdropSrc =
+    film.backdrop?.startsWith('http') || film.backdrop?.startsWith('data:')
+      ? film.backdrop
+      : film.backdrop?.startsWith('/')
+        ? `${normalizedBase}${film.backdrop}`
+        : `${config.backdropBaseUrl}${film.backdrop}`
 
   return (
     <AnimateDimensionsChange
@@ -110,12 +122,7 @@ export const FilmView = ({
                 },
               )}
               alt=''
-              src={
-                film.backdrop?.startsWith('http') ||
-                film.backdrop?.startsWith('data:')
-                  ? film.backdrop
-                  : `${config.backdropBaseUrl}${film.backdrop}`
-              }
+              src={backdropSrc}
               onLoad={() => {
                 setBackdropHidden(false)
                 setBackdropErrored(false)
@@ -165,6 +172,7 @@ export const FilmView = ({
               <div className='relative z-10 h-40 w-40 overflow-hidden rounded-lg border border-border/50 bg-card shadow-2xl md:h-48 md:w-48'>
                 <FilmPoster
                   film={film}
+                  eager
                   className='h-full w-full object-cover transition-transform duration-300 group-hover/vinyl:scale-105'
                 />
               </div>

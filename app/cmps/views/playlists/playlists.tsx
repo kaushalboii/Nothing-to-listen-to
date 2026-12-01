@@ -132,18 +132,25 @@ export const Playlists = () => {
     const targetPlaylist = playlists.find((p) => p.id === playlistId)
     if (!targetPlaylist) return
 
-    const trackTmdbId =
-      activeTrack.id ??
-      Number.parseInt(
-        Math.abs(
-          activeTrack.title
-            .split('')
-            .reduce((acc, c) => acc + c.charCodeAt(0), 0),
-        ).toString(),
-      )
+    let trackTmdbId = activeTrack.id
+    if (trackTmdbId === undefined) {
+      const key = `${activeTrack.title}::${activeTrack.artist}`.toLowerCase()
+      let hash = 0x811c9dc5
+      for (let i = 0; i < key.length; i++) {
+        hash ^= key.charCodeAt(i)
+        hash = Math.imul(hash, 0x01000193)
+      }
+      trackTmdbId = hash >>> 0
+    }
 
     // Check if already in playlist
-    if (targetPlaylist.tracks.some((t) => t.tmdbId === trackTmdbId)) {
+    if (
+      targetPlaylist.tracks.some(
+        (t) =>
+          t.tmdbId === trackTmdbId ||
+          t.title.toLowerCase() === activeTrack.title.toLowerCase(),
+      )
+    ) {
       return
     }
 

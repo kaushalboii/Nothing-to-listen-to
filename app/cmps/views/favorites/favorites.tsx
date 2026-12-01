@@ -3,6 +3,7 @@ import type { ActiveTrack } from '@/store/player-slice'
 import { MapPin, Play, Trash } from 'lucide-react'
 import { lazy, useEffect, useMemo, useState } from 'react'
 import { cn } from '../../../utils/tw'
+import { loadCellFilmBatch } from '../../../vf/utils/films'
 import { Modal } from '../../common/modal'
 import { StdLinks } from '../../common/standard-links'
 import { Button } from '../../ui/button'
@@ -25,6 +26,7 @@ export const Favorites = () => {
     hasCustomLinks,
     voroforceControls,
     playPlaylist,
+    filmBatches,
   } = useShallowState((state) => ({
     open: state.favoritesOpen,
     setOpen: state.setFavoritesOpen,
@@ -35,25 +37,30 @@ export const Favorites = () => {
       state.userConfig.customLinks && state.userConfig.customLinks.length > 0,
     voroforceControls: state.voroforce?.controls,
     playPlaylist: state.playPlaylist,
+    filmBatches: state.filmBatches,
   }))
 
   const [localRecords, setLocalRecords] = useState<any[]>([])
 
-  // Load raw records to resolve video IDs for favorites
+  // Reuse cached catalog batch 0 instead of issuing an uncached duplicate fetch
   useEffect(() => {
-    const rawBase = import.meta.env.BASE_URL || '/'
-    const normalizedBase = rawBase.endsWith('/')
-      ? rawBase.slice(0, -1)
-      : rawBase
-    fetch(`${normalizedBase}/json/0.json?v=${Date.now().toString(36)}`, {
-      cache: 'no-cache',
+    const existing = filmBatches.get(0)
+    if (existing && existing.length > 0) {
+      setLocalRecords(existing)
+      return
+    }
+    if (!open && (!favorites || Object.keys(favorites).length === 0)) return
+    let cancelled = false
+    void loadCellFilmBatch(0).then((data) => {
+      if (!cancelled && Array.isArray(data) && data.length > 0) {
+        filmBatches.set(0, data)
+        setLocalRecords(data)
+      }
     })
-      .then((res) => res.json())
-      .then((data) => {
-        if (Array.isArray(data)) setLocalRecords(data)
-      })
-      .catch(() => {})
-  }, [])
+    return () => {
+      cancelled = true
+    }
+  }, [filmBatches, open, favorites])
 
   const hasFavorites = favorites && Object.keys(favorites).length > 0
 
@@ -265,7 +272,7 @@ export const Favorites = () => {
                     >
                       <Play className='fill-white' />
                     </Button>
-                    {film.cellId && voroforceControls && (
+                    {film.cellId !== undefined && voroforceControls && (
                       <Button
                         size='icon'
                         variant='outline'
@@ -283,13 +290,15 @@ export const Favorites = () => {
                       variant='outline'
                       className='!size-7 [&_svg]:!size-3.5 cursor-pointer rounded-full hover:bg-destructive/15 hover:text-destructive'
                       onClick={() => {
-                        const nextFavorites = { ...favorites }
-                        delete nextFavorites[Number.parseInt(key)]
+                        const nextFavorites = {
+                          ...(favorites as Record<string, any>),
+                        }
+                        delete nextFavorites[key]
                         setUserConfig({
                           ...userConfig,
                           favorites:
                             Object.keys(nextFavorites).length > 0
-                              ? nextFavorites
+                              ? (nextFavorites as typeof favorites)
                               : undefined,
                         })
                       }}

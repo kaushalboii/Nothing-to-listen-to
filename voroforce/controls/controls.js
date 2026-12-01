@@ -512,6 +512,9 @@ export default class Controls extends BaseControls {
       activeEl &&
       (activeEl.tagName === 'INPUT' ||
         activeEl.tagName === 'TEXTAREA' ||
+        activeEl.tagName === 'BUTTON' ||
+        activeEl.tagName === 'SELECT' ||
+        activeEl.getAttribute?.('role') === 'button' ||
         activeEl.isContentEditable)
     ) {
       return

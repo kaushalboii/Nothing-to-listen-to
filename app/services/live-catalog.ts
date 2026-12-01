@@ -488,8 +488,8 @@ async function queryItunesCatalog(
       const year = yearMatch ? Number(yearMatch[1]) : 2024
       const genre = String(r?.primaryGenreName || 'Music')
       const albumName = String(r?.collectionName || title)
-      const audioUrl =
-        typeof r?.previewUrl === 'string' ? r.previewUrl : undefined
+      // Do not attach 30-second iTunes previewUrl as full audio_url; let the player
+      // resolve a full-length JioSaavn / Audius stream when played.
       const durationStr = formatDuration(
         r?.trackTimeMillis ? Math.round(r.trackTimeMillis / 1000) : undefined,
       )
@@ -510,13 +510,11 @@ async function queryItunesCatalog(
         era: `${Math.floor(year / 10) * 10}s`,
         tagline: `Live Catalog • ${albumName} (${year})`,
         overview: `Streamed live from Apple Music / Multi-Source Catalog. '${title}' by ${artist} (${genre}).`,
-        audio_url: audioUrl,
         tracks: [
           {
             number: 1,
             title,
             duration: durationStr,
-            audioUrl,
           },
         ],
       })

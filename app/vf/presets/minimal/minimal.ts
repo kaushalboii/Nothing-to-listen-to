@@ -1,6 +1,6 @@
-import { mediaConfigWithUncompressedSingleVersion } from '../../config/media'
+import mediaConfig from '../../config/media'
 
 export default {
   cells: 5000,
-  media: mediaConfigWithUncompressedSingleVersion,
+  media: mediaConfig,
 }

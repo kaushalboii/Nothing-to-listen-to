@@ -101,8 +101,10 @@ export const Settings = () => {
                 id='dev-tools'
                 checked={Boolean(userConfig.devTools)}
                 onCheckedChange={(checked) => {
-                  userConfig.devTools = checked
-                  setUserConfig(userConfig)
+                  setUserConfig({
+                    ...userConfig,
+                    devTools: checked,
+                  })
                   if (checked) {
                     voroforce?.initDevTools(true)
                   } else {

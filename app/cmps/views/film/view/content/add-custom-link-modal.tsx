@@ -64,7 +64,7 @@ export function AddCustomLinkModal() {
   })
 
   function onSubmit(values: FormData) {
-    const customLinks = userConfig.customLinks ?? []
+    const customLinks = [...(userConfig.customLinks ?? [])]
     const sameNameIndex = customLinks.findIndex(
       ({ name }) => name === values.name,
     )
@@ -75,7 +75,7 @@ export function AddCustomLinkModal() {
     }
     setUserConfig({
       ...userConfig,
-      customLinks: [...customLinks],
+      customLinks,
     })
     form.reset()
     setAddCustomLinkTypeOpen(false)

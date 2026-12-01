@@ -3,6 +3,7 @@ import { audioCache } from '../../../services/audio-cache'
 // Live CORS-enabled streaming mirrors inspired by SoulSync (https://github.com/itslokeshx/SoulSync)
 const SAAVN_API_ENDPOINTS = [
   'https://saavn.sumit.co/api/search/songs',
+  'https://jiosaavn-api-privatecvc2.vercel.app/search/songs',
 ]
 const AUDIUS_SEARCH_ENDPOINT =
   'https://discoveryprovider.audius.co/v1/tracks/search'
@@ -69,7 +70,7 @@ function cleanText(value: string): string {
 function tokenize(value: string): string[] {
   return cleanText(value)
     .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .split(/\s+/)
     .filter((w) => w.length > 1)
 }
@@ -207,7 +208,7 @@ async function querySaavnEndpoint(
   signal?: AbortSignal,
 ): Promise<SaavnSongResult[]> {
   const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 3500)
+  const timeout = setTimeout(() => controller.abort(), 5000)
 
   const onAbort = () => controller.abort()
   signal?.addEventListener('abort', onAbort, { once: true })
@@ -310,7 +311,12 @@ async function queryItunesFallback(
  * 3. Falls back cleanly through open-source Audius streams & iTunes CDN preview before YouTube.
  */
 export async function resolveAdFreeAudioStream(
-  track: { title: string; artist: string; albumTitle?: string },
+  track: {
+    title: string
+    artist: string
+    albumTitle?: string
+    videoId?: string
+  },
   signal?: AbortSignal,
 ): Promise<string | null> {
   const cacheKey = `${track.title}::${track.artist}`.toLowerCase()
@@ -380,7 +386,8 @@ export async function resolveAdFreeAudioStream(
       }
     }
 
-    if (!signal?.aborted) {
+    // Only use 30s iTunes preview if no full-length YouTube videoId fallback exists
+    if (!signal?.aborted && !track.videoId) {
       const itunesUrl = await queryItunesFallback(
         primaryQuery,
         track.title,
